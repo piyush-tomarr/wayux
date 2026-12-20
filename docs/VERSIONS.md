@@ -58,21 +58,22 @@ Each release does one thing that a user can notice.
 | 0.1.1 | The same code, published by CI with provenance | npm shows the provenance badge |
 | 0.1.x | Fixes | |
 
-### 0.2: the fastest, and Kafka (January 2027)
+### 0.2: fast, easy, and Kafka (January and February 2027)
 
 | Version | Contents | Ready when |
 |---|---|---|
 | 0.2.0-beta.1 | Faster replies on every runtime, less work per request on Node and Bun, a speed check in CI | Against Fastify, Elysia and Hono, no rival is more than 5% ahead in any column of the README benchmark, on Node and Bun. If one still is, it ships anyway and the README shows it |
-| 0.2.0-beta.2 | New `Broker` interface with `id`, `key`, `tx` and `start`. Redis and memory use it | The broker contract passes |
-| 0.2.0-beta.3 | `wayu/kafka`: publish, consume, order by key | The contract passes on Kafka |
-| 0.2.0-beta.4 | Rebalance and shutdown | None of 10,000 events is lost when consumers are killed, 5 runs in a row. Duplicates are allowed |
+| 0.2.0-beta.2 | `status` and `redirect`, typed cookies, file uploads with `t.file`, `group` with middleware, `bearer` | Each one has a test for the types users see, and a sample in the README |
+| 0.2.0-beta.3 | New `Broker` interface with `id`, `key`, `tx` and `start`. Redis and memory use it | The broker contract passes |
+| 0.2.0-beta.4 | `wayu/kafka`: publish, consume, order by key | The contract passes on Kafka |
+| 0.2.0-beta.5 | Rebalance and shutdown | None of 10,000 events is lost when consumers are killed, 5 runs in a row. Duplicates are allowed |
 | 0.2.0 | Docs | |
 
-**Breaks:** people who wrote their own broker. `publish` gets a third argument.
+**Breaks:** people who wrote their own broker. `publish` gets a third argument. A middleware that returns `cookies` or `cookie` no longer compiles, and fails each request with a 500, because the context now uses those names.
 
-0.2 does two things, speed and Kafka. The speed work comes first, so it can be tried with `npm i wayu@next` before Kafka is done.
+0.2 does three things: speed, ease of use and Kafka. Speed and ease of use come first, so they can be tried with `npm i wayu@next` before Kafka is done.
 
-### 0.3: no lost events (February 2027)
+### 0.3: no lost events (March 2027)
 
 | Version | Contents | Ready when |
 |---|---|---|
@@ -85,7 +86,7 @@ Each release does one thing that a user can notice.
 | Version | Contents | Ready when |
 |---|---|---|
 | 0.4.0-beta.1 | Correct `c.ip` everywhere, WebSockets on the server | Works on Node, Bun and Deno |
-| 0.4.0-beta.2 | WebSockets in the client, file uploads | Wrong message types do not compile |
+| 0.4.0-beta.2 | WebSockets in the client | Wrong message types do not compile |
 | 0.4.0-beta.3 | `wayu/jwt`, rate limits, a limit for running requests | The list of forged tokens is refused |
 | 0.4.0 | Docs | |
 
