@@ -10,7 +10,8 @@ Take the first open task, finish it in one commit, tick it, and repeat.
 
 | Topic | Decision | Reason |
 |---|---|---|
-| What we promise | One codebase, four layouts. Not "the fastest" | Fastify is still faster on Node |
+| What we promise | One codebase, four layouts, and the fastest | Speed is the first thing people compare. Today Fastify wins GET and POST on Node, and Elysia wins Text on Bun, so the S tasks come first |
+| Speed rivals | Fastify, Elysia and Hono, on Node and Bun | The fastest well-known servers. We do the same checks as they do |
 | Main rivals | Encore and NestJS | Encore can split services too, but with its own tools. Wayu is only an npm package |
 | Packages | One package with separate entry points, such as `wayu/kafka` | One person can look after it |
 | Kafka client | `@platformatic/kafka`, with `@confluentinc/kafka-javascript` as plan B | Plain JavaScript, no compiler in Alpine images, still maintained |
@@ -29,7 +30,16 @@ Take the first open task, finish it in one commit, tick it, and repeat.
 - [x] M0-2 Workers and Deno in CI
 - [x] M0-3 Publishing workflow
 
-### M1: Kafka, v0.2, 28 December to 17 January ([details](plans/m1.md))
+### S: the fastest, v0.2, 28 December to 10 January ([details](plans/speed.md))
+- [ ] S-1 Measure where the time goes
+- [ ] S-2 A speed check in CI
+- [ ] S-3 Clean and write a reply in one pass
+- [ ] S-4 Node: fewer objects per request
+- [ ] S-5 Web runtimes: less work per request
+- [ ] S-6 Bun finds fixed paths itself
+- [ ] S-7 Run the benchmark again
+
+### M1: Kafka, v0.2, 11 to 31 January ([details](plans/m1.md))
 - [ ] M1-1 Try the Kafka client
 - [ ] M1-2 New `Broker` interface
 - [ ] M1-3 Track finished offsets
@@ -39,7 +49,7 @@ Take the first open task, finish it in one commit, tick it, and repeat.
 - [ ] M1-7 Kill the consumers
 - [ ] M1-8 Docs
 
-### M2: no lost events, v0.3, 18 January to 7 February ([details](plans/m2.md))
+### M2: no lost events, v0.3, 1 to 21 February ([details](plans/m2.md))
 - [ ] M2-1 `transaction` and tables
 - [ ] M2-2 `outbox`
 - [ ] M2-3 `once`
@@ -47,7 +57,7 @@ Take the first open task, finish it in one commit, tick it, and repeat.
 - [ ] M2-5 The shop example on PostgreSQL
 - [ ] M2-6 100 times `kill -9`
 
-### M3: the usual parts, v0.4, 8 to 28 February ([details](plans/m3.md))
+### M3: the usual parts, v0.4, 22 February to 14 March ([details](plans/m3.md))
 - [ ] M3-1 Correct `c.ip`
 - [ ] M3-2 WebSockets on the server
 - [ ] M3-3 WebSockets in the client
@@ -56,7 +66,7 @@ Take the first open task, finish it in one commit, tick it, and repeat.
 - [ ] M3-6 `rateLimit`
 - [ ] M3-7 Limit running requests
 
-### M4: ready for everyone, v0.5, 1 to 21 March ([details](plans/m4.md))
+### M4: ready for everyone, v0.5, 15 March to 4 April ([details](plans/m4.md))
 - [ ] M4-1 Check the code in the docs
 - [ ] M4-2 Website
 - [ ] M4-3 Real Kubernetes in CI

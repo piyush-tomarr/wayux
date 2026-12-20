@@ -58,16 +58,19 @@ Each release does one thing that a user can notice.
 | 0.1.1 | The same code, published by CI with provenance | npm shows the provenance badge |
 | 0.1.x | Fixes | |
 
-### 0.2: Kafka (January 2027)
+### 0.2: the fastest, and Kafka (January 2027)
 
 | Version | Contents | Ready when |
 |---|---|---|
-| 0.2.0-beta.1 | New `Broker` interface with `id`, `key`, `tx` and `start`. Redis and memory use it | The broker contract passes |
-| 0.2.0-beta.2 | `wayu/kafka`: publish, consume, order by key | The contract passes on Kafka |
-| 0.2.0-beta.3 | Rebalance and shutdown | None of 10,000 events is lost when consumers are killed, 5 runs in a row. Duplicates are allowed |
+| 0.2.0-beta.1 | Faster replies on every runtime, less work per request on Node and Bun, a speed check in CI | Against Fastify, Elysia and Hono, no rival is more than 5% ahead in any column of the README benchmark, on Node and Bun. If one still is, it ships anyway and the README shows it |
+| 0.2.0-beta.2 | New `Broker` interface with `id`, `key`, `tx` and `start`. Redis and memory use it | The broker contract passes |
+| 0.2.0-beta.3 | `wayu/kafka`: publish, consume, order by key | The contract passes on Kafka |
+| 0.2.0-beta.4 | Rebalance and shutdown | None of 10,000 events is lost when consumers are killed, 5 runs in a row. Duplicates are allowed |
 | 0.2.0 | Docs | |
 
 **Breaks:** people who wrote their own broker. `publish` gets a third argument.
+
+0.2 does two things, speed and Kafka. The speed work comes first, so it can be tried with `npm i wayu@next` before Kafka is done.
 
 ### 0.3: no lost events (February 2027)
 
@@ -77,7 +80,7 @@ Each release does one thing that a user can notice.
 | 0.3.0-beta.2 | `once`, cleanup, outbox metrics | 20 calls at the same time do the work once |
 | 0.3.0 | The shop example on PostgreSQL, docs | 100 random `kill -9` and each order is charged once, even when its event arrives twice |
 
-### 0.4: the usual parts (February 2027)
+### 0.4: the usual parts (March 2027)
 
 | Version | Contents | Ready when |
 |---|---|---|
@@ -88,7 +91,7 @@ Each release does one thing that a user can notice.
 
 **Breaks:** `c.ip` is the socket address unless `trustProxy` is set.
 
-### 0.5: ready for everyone (March 2027)
+### 0.5: ready for everyone (April 2027)
 
 | Version | Contents | Ready when |
 |---|---|---|
