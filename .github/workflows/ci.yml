@@ -25,3 +25,10 @@ jobs:
       - uses: oven-sh/setup-bun@v2
       - run: npm ci
       - run: npm run verify
+  # The one check the main branch rule asks for, so new matrix rows need no settings change.
+  ci-ok:
+    if: always()
+    needs: [verify]
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "${{ needs.verify.result }}" = success

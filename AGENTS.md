@@ -26,6 +26,7 @@ node --test --test-name-pattern="cors" test/reply.test.ts
 | Add a tool or a package | [docs/STACK.md](docs/STACK.md) |
 | Know what goes in which release | [docs/VERSIONS.md](docs/VERSIONS.md) |
 | Find the next task | [PLAN.md](PLAN.md) |
+| Change labels, branch rules or repository options | [.github/settings.json](.github/settings.json). CI applies it on `main` |
 
 ## Rules
 

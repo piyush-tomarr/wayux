@@ -1,0 +1,153 @@
+{
+  "repository": {
+    "description": "A TypeScript backend framework. Start as a monolith. Split without rewriting.",
+    "homepage": "https://www.npmjs.com/package/wayu",
+    "has_issues": true,
+    "has_projects": false,
+    "has_wiki": false,
+    "allow_squash_merge": true,
+    "allow_merge_commit": false,
+    "allow_rebase_merge": false,
+    "allow_auto_merge": true,
+    "delete_branch_on_merge": true,
+    "squash_merge_commit_title": "PR_TITLE",
+    "squash_merge_commit_message": "PR_BODY"
+  },
+  "privateVulnerabilityReporting": true,
+  "labels": [
+    {
+      "name": "bug",
+      "color": "d73a4a",
+      "description": "Does not work as the docs say"
+    },
+    {
+      "name": "feature",
+      "color": "0e8a16",
+      "description": "Something Wayu does not do yet"
+    },
+    {
+      "name": "docs",
+      "color": "0075ca",
+      "description": "Docs, examples or comments"
+    },
+    {
+      "name": "breaking",
+      "color": "b60205",
+      "description": "Changes something users rely on"
+    },
+    {
+      "name": "good first issue",
+      "color": "7057ff",
+      "description": "A small task for a new contributor"
+    },
+    {
+      "name": "help wanted",
+      "color": "008672",
+      "description": "The owner would like help with this"
+    },
+    {
+      "name": "dependencies",
+      "color": "ededed",
+      "description": "Updates from Dependabot"
+    }
+  ],
+  "rulesets": [
+    {
+      "name": "main",
+      "target": "branch",
+      "enforcement": "active",
+      "conditions": {
+        "ref_name": {
+          "include": [
+            "~DEFAULT_BRANCH"
+          ],
+          "exclude": []
+        }
+      },
+      "bypass_actors": [
+        {
+          "actor_type": "RepositoryRole",
+          "actor_id": 5,
+          "bypass_mode": "pull_request"
+        }
+      ],
+      "rules": [
+        {
+          "type": "deletion"
+        },
+        {
+          "type": "non_fast_forward"
+        },
+        {
+          "type": "required_linear_history"
+        },
+        {
+          "type": "pull_request",
+          "parameters": {
+            "required_approving_review_count": 0,
+            "dismiss_stale_reviews_on_push": true,
+            "require_code_owner_review": false,
+            "require_last_push_approval": false,
+            "required_review_thread_resolution": true,
+            "allowed_merge_methods": [
+              "squash"
+            ]
+          }
+        },
+        {
+          "type": "required_status_checks",
+          "parameters": {
+            "strict_required_status_checks_policy": false,
+            "required_status_checks": [
+              {
+                "context": "ci-ok",
+                "integration_id": 15368
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "release tags",
+      "target": "tag",
+      "enforcement": "active",
+      "conditions": {
+        "ref_name": {
+          "include": [
+            "refs/tags/v*"
+          ],
+          "exclude": []
+        }
+      },
+      "bypass_actors": [],
+      "rules": [
+        {
+          "type": "deletion"
+        },
+        {
+          "type": "non_fast_forward"
+        },
+        {
+          "type": "update"
+        }
+      ]
+    }
+  ],
+  "environments": [
+    {
+      "name": "settings",
+      "branches": [
+        "main"
+      ],
+      "tags": []
+    },
+    {
+      "name": "npm",
+      "branches": [],
+      "tags": [
+        "v*"
+      ]
+    }
+  ]
+}
