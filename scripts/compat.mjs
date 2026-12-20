@@ -9,6 +9,7 @@ const SUPPORTED = {
   node: ['20.3.0', '20', '22', '24', '26'],
   bun: ['1.1', '1.2', '1.3', '1.4', 'latest'],
   deno: ['2.0', '2.4', 'latest'],
+  workerd: ['latest'],
   typescript: ['5.0', '5.2', '5.4', '5.6', '5.8', '5.9', '6', 'latest'],
   zod: ['3.24', '3.25', '4.0', 'latest'],
   valibot: ['1.0', 'latest'],
@@ -26,6 +27,8 @@ const run = (cwd, command, ...args) => {
     cwd,
     shell,
     encoding: 'utf8',
+    // A check that hangs fails after 5 minutes instead of holding CI for hours.
+    timeout: 300_000,
   })
   return {
     ok: status === 0,
@@ -76,6 +79,10 @@ const CHECKS = {
   node: runtime('node'),
   bun: runtime('bun'),
   deno: runtime('deno', 'run', '-A'),
+  workerd(version) {
+    const dir = project(`workerd@${version}`, `workerd@${version}`)
+    return run(dir, 'node', 'worker.mjs')
+  },
   typescript(version) {
     const dir = project(`typescript@${version}`, `typescript@${version}`)
     writeFileSync(join(dir, 'tsconfig.json'), JSON.stringify(TSCONFIG))

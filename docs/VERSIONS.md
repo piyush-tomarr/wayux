@@ -9,6 +9,7 @@ Every row is tested with the package as users install it: `npm run compat`.
 | Node | 20.3 | 26.15 | 18 |
 | Bun | 1.1 | 1.5 | 1.0 |
 | Deno | 2.0 | 2.9 | not tried |
+| Cloudflare Workers (`workerd`) | newest only | 1.20261217 | not tried |
 | TypeScript | 5.0 | 7.1 | not tried, 4.x has no `const` type parameters |
 | Zod | 3.24 | 4.6 | not tried, older ones do not speak Standard Schema |
 | Valibot | 1.0 | 1.6 | not tried |
