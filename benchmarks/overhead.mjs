@@ -1,9 +1,19 @@
-// Time the framework itself needs per request, without a network. Lower is better.
-//   npm run build && node benchmarks/overhead.mjs
-import { createApp, route, t } from '../dist/index.js'
+// Time Wayu needs per request, without a network. Lower is better.
+//   npm run build && node benchmarks/overhead.mjs [dist folder]
+// core: app.handle. web: app.fetch as Bun, Deno and Workers call it, see benchmarks/README.md.
+// node: the Node handler with stand-in req and res.
+import { EventEmitter } from 'node:events'
+import { resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
+
+const dist = process.argv[2]
+  ? pathToFileURL(resolve(process.argv[2])).href
+  : new URL('../dist', import.meta.url).href
+const { createApp, route, t } = await import(`${dist}/index.js`)
+const { toNodeHandler } = await import(`${dist}/runtime/node.js`)
 
 const ROUNDS = 8
-const CALLS = 150_000
+const CALLS = 100_000
 const User = t.object({ id: t.int(), name: t.string() })
 const NewUser = { name: t.string(), age: t.int(), tags: t.array(t.string()) }
 
@@ -21,24 +31,97 @@ const app = createApp({
     })),
   ],
 })
+const handleOnNode = toNodeHandler(app)
 
-const json = new TextEncoder().encode('{"name":"Somchai","age":30,"tags":["a","b","c"]}')
-const source = (method, target) => ({
-  method,
-  target,
-  header: (name) => (name === 'content-type' ? 'application/json' : null),
-  bytes: async () => json,
-})
+const JSON_TEXT = '{"name":"Somchai","age":30,"tags":["a","b","c"]}'
+const bytes = new TextEncoder().encode(JSON_TEXT)
+const CASES = [
+  { name: 'Text', method: 'GET', target: '/' },
+  { name: 'GET', method: 'GET', target: '/users/7?name=a' },
+  { name: 'POST', method: 'POST', target: '/users' },
+]
 
-for (const request of [source('GET', '/'), source('GET', '/users/7?name=a'), source('POST', '/users')]) {
-  let best = Number.POSITIVE_INFINITY
+const rows = []
+for (const one of CASES) {
+  const core = await best(() => app.handle(toSource(one)))
+  const request = await best(() => toRequest(one))
+  const web = (await best(() => readAll(app.fetch(toRequest(one))))) - request
+  const node = await best(() => runOnNode(one))
+  rows.push({ case: one.name, core, web, node })
+}
+console.log(`${typeof Bun === 'undefined' ? `Node ${process.version}` : `Bun ${Bun.version}`}`)
+console.log('microseconds per request: core / web / node')
+for (const row of rows) {
+  const cells = [row.core, row.web, row.node].map((value) => value.toFixed(2).padStart(6))
+  console.log(`${row.case.padEnd(5)} ${cells.join(' ')}`)
+}
+
+/** The best of several rounds, in microseconds per call. */
+async function best(call) {
+  let fastest = Number.POSITIVE_INFINITY
   for (let round = 0; round < ROUNDS; round++) {
     const start = performance.now()
     for (let i = 0; i < CALLS; i++) {
-      const reply = app.handle(request)
-      if (reply instanceof Promise) await reply
+      const result = call()
+      if (result instanceof Promise) await result
     }
-    best = Math.min(best, (performance.now() - start) / CALLS)
+    fastest = Math.min(fastest, (performance.now() - start) / CALLS)
   }
-  console.log(`${request.method} ${request.target}: ${(best * 1000).toFixed(2)} microseconds`)
+  return fastest * 1000
+}
+
+function toSource({ method, target }) {
+  return {
+    method,
+    target,
+    header: (name) => (name === 'content-type' ? 'application/json' : null),
+    bytes: async () => bytes,
+  }
+}
+
+function toRequest({ method, target }) {
+  const isPost = method === 'POST'
+  return new Request(`http://localhost${target}`, {
+    method,
+    headers: isPost ? { 'content-type': 'application/json' } : {},
+    body: isPost ? JSON_TEXT : null,
+  })
+}
+
+async function readAll(response) {
+  await (await response).arrayBuffer()
+}
+
+/** Calls the Node handler with objects that act like Node's own, and waits for the reply. */
+function runOnNode({ method, target }) {
+  const isPost = method === 'POST'
+  const headers = isPost
+    ? { host: 'localhost', 'content-type': 'application/json', 'content-length': `${bytes.length}` }
+    : { host: 'localhost' }
+  const input = Object.assign(new EventEmitter(), {
+    method,
+    url: target,
+    headers,
+    rawHeaders: Object.entries(headers).flat(),
+    socket: { remoteAddress: '127.0.0.1' },
+    complete: !isPost,
+    pause() {},
+  })
+  return new Promise((done) => {
+    const out = Object.assign(new EventEmitter(), {
+      destroyed: false,
+      writableFinished: false,
+      writeHead() {},
+      write: () => true,
+      end: done,
+      destroy: done,
+    })
+    handleOnNode(input, out)
+    // The routes here have no async middleware, so the body is read before this runs.
+    if (isPost) {
+      input.emit('data', bytes)
+      input.complete = true
+      input.emit('end')
+    }
+  })
 }

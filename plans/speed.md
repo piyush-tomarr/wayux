@@ -4,25 +4,22 @@
 
 **Rivals:** Fastify, Elysia and Hono, newest versions, set up as their docs advise for production. The newest Node LTS and the newest Bun. Runs that differ by less than 5% are a tie, and the README says so.
 
-**If we still lose:** 0.2.0-beta.1 ships anyway, with the losing column in the README and the reason. M1 starts on time. The gap becomes an issue with the label `help wanted`.
+**If we still lose:** 0.2.0-beta.1 ships anyway, with the losing column in the README and the reason. The D tasks start on time. The gap becomes an issue with the label `help wanted`.
 
-## Where the time goes today
+## Where we started
 
-The numbers that matter are the gaps, in microseconds (us) per request:
+The README numbers, on a 2-core cloud machine. The gaps are in microseconds (us) per request:
 
 | README, 20 December 2026 | Text | GET | POST |
 |---|--:|--:|--:|
 | Node: Wayu / best other | 95 / 93 Fastify (tie) | 78 / 92 Fastify: 1.9 us behind | 69 / 77 Fastify: 1.5 us behind |
 | Bun: Wayu / best other | 142 / 185 Elysia 1.4: 1.6 us behind | 114 / 102 Elysia 2 | 90 / 84 Elysia 2 (tie) |
 
-`benchmarks/overhead.mjs` says the core takes about 1 us for GET and 1.3 us for POST on Node. That is close to the whole Node gap, so the core counts:
-
-- A reply is cleaned against its schema into a new object, then passed to `JSON.stringify`. Fastify does both in one pass.
-- On Node, `NodeSource`, the body read (a Promise and three listeners) and `send()` are not in `overhead.mjs` at all.
-- On Bun, the core takes 0.03 us for Text, so the whole Text gap is in `app.fetch`: `WebSource`, `request.url`, `toResponse` and `new Response`. `overhead.mjs` does not time that either.
+A newer run and the causes are under "Findings" at the end.
 
 ## Rules for every task here
 
+- Users get the speed without doing anything. No new option, no new way to write a route, no change to the code in the README. If a gain needs one of these, leave it out.
 - Same work as the others: validate the input, check the reply, strip undeclared fields. No shortcut that only helps the benchmark.
 - No `eval` and no `new Function`, so no generated code. Closures built at startup are fine.
 - Load numbers need Linux or WSL with `wrk`, `taskset` and 2 cores, as `benchmarks/run.sh` does. A task done on Windows shows `overhead.mjs` before and after in its commit message and takes load numbers from the S-2 check.
@@ -89,4 +86,49 @@ Newest Node LTS, newest Bun, newest version of every rival, set up as their docs
 
 ## Findings
 
-Written by S-1.
+20 December 2026, S-1. Docker on WSL2 with 28 cores, `node:22-bookworm` (Node 22.24), Bun 1.5.0, versions from `setup.sh`. Thousands of requests per second, middle of 3 runs:
+
+| Node 22.24 | Text | GET | POST |
+|---|--:|--:|--:|
+| Wayu | **55** | 47 | 40 |
+| Fastify 5.12 | 54 | **50** | **42** |
+| Hono 5.0 | 51 | 32 | 31 |
+| Elysia 1.4 | 52 | 32 | 20 |
+| Elysia 2.0-rc.10 | 53 | 33 | 28 |
+
+| Bun 1.5 | Text | GET | POST |
+|---|--:|--:|--:|
+| Wayu | 215 | **158** | 77 |
+| Elysia 1.4 | 221 | 86 | 48 |
+| Elysia 2.0-rc.10 | **231** | 115 | **79** |
+| Hono 5.0 | 222 | 93 | 78 |
+
+Here Wayu is 6% behind Fastify on Node GET, 5% behind on Node POST, and 7% behind Elysia 2 on Bun Text. Node Text and Bun POST are ties (under 5%). Bun GET is a clear lead. The gaps are smaller than in the README, but this machine is not the README's 2-core cloud machine, so S-7 must run the README setup again before the README changes.
+
+`overhead.mjs` on Windows, microseconds per request (core / web / node):
+
+| | Text | GET | POST |
+|---|--:|--:|--:|
+| Node 22.15 | 0.04 / 4.86 / 0.66 | 1.05 / 6.40 / 1.82 | 1.33 / 12.11 / 3.11 |
+| Bun 1.5 | 0.05 / 0.66 / 0.39 | 0.54 / 1.36 / 1.08 | 0.80 / 3.34 / 1.57 |
+
+The "web" column on Node is high because Node's `Request` and `Response` are slow. Node does not use that path.
+
+**The 3 largest causes**
+
+Profiles: `benchmarks/profile.sh`, 5 s each of Text, GET and POST. Samples: Bun about 5,200 per framework, Node about 15,300.
+
+1. **Bun: building the `Response`.** It takes 15.5% of the busy time for Wayu, 9.3% for Hono and 2.6% for Elysia 2. `toResponse` passes a new `{ status, headers }` object every time, and Bun turns that object into headers on each request. On Bun 1.5, one million calls of each:
+
+   | `new Response('hi', ...)` | us per call |
+   |---|--:|
+   | no init | 0.08 |
+   | `{ status: 200 }` | 0.14 |
+   | the same init object every time | 0.25 |
+   | a new `{ status, headers }` every time | 0.30 |
+
+   A string body already gets `text/plain;charset=utf-8`, so a plain 200 text reply needs no init. That saves about 0.22 us of the 0.32 us Text gap. Reusing an init object saves only 0.05 us. S-5 should leave out the init where the defaults are right, and measure `Response.json` for JSON replies.
+2. **Bun: `WebSource`.** Its constructor (`request.url`, `targetOf`) takes 7.7%. Hono's `getPath` costs about the same, so this is a smaller win. Read `request.url` only once, and only when routing needs it.
+3. **Node: the gap is not yet explained.** `writev` takes 35% of the samples for both Wayu and Fastify. Framework code is 9.5% of busy time for Wayu and 9.0% for Fastify, which is about 0.1 us of a gap of about 1.3 us. So most of the gap is in how Node's own code is driven, not in Wayu's code. The first suspect is `send()` in `src/runtime/node.ts`: `writeHead` with a header object, and `Buffer.byteLength` before it. S-4 starts by comparing the `node:http` frames of both profiles (`_storeHeader`, `writevGeneric`, `processHeader`) before changing anything. S-3 still helps every runtime, but it is not the Node fix.
+
+Elysia 1.4 does not prebuild the `GET /` reply. It spends 2.7% in `Response`, like Elysia 2. So the Text target on Bun stays as it is.
