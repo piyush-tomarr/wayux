@@ -27,7 +27,7 @@ Take the first open task, finish it in one commit, tick it, and repeat.
 ### M0: ready to open, v0.1, 21 to 27 December 2026 ([details](plans/m0.md))
 - [x] M0-1 Package details and community files
 - [x] M0-2 Workers and Deno in CI
-- [ ] M0-3 Publishing workflow
+- [x] M0-3 Publishing workflow
 
 ### M1: Kafka, v0.2, 28 December to 17 January ([details](plans/m1.md))
 - [ ] M1-1 Try the Kafka client
