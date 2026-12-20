@@ -1,4 +1,4 @@
-# Keeps labels, branch and tag rules and repository options as written in .github/settings.json.
+# Keeps topics, labels, branch and tag rules and repository options as written in .github/settings.json.
 name: Settings
 on:
   push:

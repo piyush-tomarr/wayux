@@ -1,5 +1,9 @@
 # Wayu
 
+[![CI](https://github.com/raven-clown/wayu/actions/workflows/ci.yml/badge.svg)](https://github.com/raven-clown/wayu/actions/workflows/ci.yml)
+[![npm](https://img.shields.io/npm/v/wayu)](https://www.npmjs.com/package/wayu)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
 A TypeScript backend framework where every route stands on its own. Write one codebase, then run it as a monolith, a modular monolith or microservices.
 
 ```ts
@@ -139,7 +143,31 @@ Measured with TypeScript 5.9 on 20 December 2026. The code was reorganized after
 - **Encore** if you want your cloud infrastructure created from code.
 - **Hono or Elysia** if you need WebSockets, which Wayu does not have yet.
 
-Also missing: file upload helpers, rate limiting, sessions, an outbox, and Kafka and NATS brokers. [Help is welcome](CONTRIBUTING.md).
+Also missing: helpers for cookies, redirects and file uploads, rate limiting, sessions, an outbox, and Kafka and NATS brokers. [Help is welcome](CONTRIBUTING.md).
+
+## What comes next
+
+| Version | Contents |
+|---|---|
+| 0.2 | Faster on Node and Bun, helpers for status codes, redirects, cookies and file uploads, then Kafka |
+| 0.3 | An outbox on PostgreSQL, so no event is lost |
+| 0.4 | WebSockets, JWT, rate limits |
+| 0.5 | Website and Kubernetes tests in CI |
+
+The tasks are in [PLAN.md](PLAN.md), and the release rules in [docs/VERSIONS.md](docs/VERSIONS.md).
+
+## More
+
+| Read | For |
+|---|---|
+| [examples/shop](examples/shop) | Two modules, run together or as two services |
+| [benchmarks](benchmarks) | How the numbers above were made, and how to run them |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How a request and an event move through the code |
+| [CHANGELOG.md](CHANGELOG.md) | What changed in each version |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Your first pull request |
+| [SUPPORT.md](SUPPORT.md) | Where to ask a question |
+| [SECURITY.md](SECURITY.md) | How to report a security problem |
+| [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) | How we treat each other |
 
 ## License
 

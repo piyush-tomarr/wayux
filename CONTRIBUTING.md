@@ -36,3 +36,5 @@ Each of these lives in its own file and needs no change to the core:
 - A feature before 1.0 that is on the "Not before 1.0" list in [PLAN.md](PLAN.md)
 
 The full rules are in [AGENTS.md](AGENTS.md). You are responsible for every line you send.
+
+By taking part you agree to the [code of conduct](CODE_OF_CONDUCT.md).

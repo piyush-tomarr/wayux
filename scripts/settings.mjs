@@ -1,4 +1,5 @@
-// Makes the GitHub repository match .github/settings.json: options, labels, rulesets, environments.
+// Makes the GitHub repository match .github/settings.json.
+// Options, topics, labels, rulesets and environments.
 // CI runs it on main. By hand, set GITHUB_REPOSITORY and SETTINGS_TOKEN first.
 import { readFileSync } from 'node:fs'
 
@@ -14,6 +15,8 @@ if (!repository || !token) {
 
 await api('PATCH', '', settings.repository)
 console.log('ok: repository options')
+await api('PUT', '/topics', { names: settings.topics })
+console.log(`ok: ${settings.topics.length} topics`)
 const isReportingOn = settings.privateVulnerabilityReporting === true
 await api(isReportingOn ? 'PUT' : 'DELETE', '/private-vulnerability-reporting')
 console.log(`ok: private vulnerability reporting ${isReportingOn ? 'on' : 'off'}`)

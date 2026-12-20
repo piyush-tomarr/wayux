@@ -1,8 +1,9 @@
 {
   "repository": {
-    "description": "A TypeScript backend framework. Start as a monolith. Split without rewriting.",
+    "description": "TypeScript backend framework. Start as a monolith, split into microservices without rewriting. Typed routes, errors and client, events on Redis Streams, OpenAPI. Node, Bun, Deno and Workers. No dependencies.",
     "homepage": "https://www.npmjs.com/package/wayu",
     "has_issues": true,
+    "has_discussions": true,
     "has_projects": false,
     "has_wiki": false,
     "allow_squash_merge": true,
@@ -13,6 +14,27 @@
     "squash_merge_commit_title": "PR_TITLE",
     "squash_merge_commit_message": "PR_BODY"
   },
+  "topics": [
+    "typescript",
+    "backend",
+    "framework",
+    "web-framework",
+    "http-server",
+    "rest-api",
+    "openapi",
+    "type-safe",
+    "monolith",
+    "modular-monolith",
+    "microservices",
+    "event-driven",
+    "redis-streams",
+    "kubernetes",
+    "nodejs",
+    "bun",
+    "deno",
+    "cloudflare-workers",
+    "zero-dependencies"
+  ],
   "privateVulnerabilityReporting": true,
   "labels": [
     {
