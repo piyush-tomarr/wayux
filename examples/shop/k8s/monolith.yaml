@@ -1,0 +1,42 @@
+# Everything in one Deployment. It keeps orders in memory, so use a database before going past 1 replica.
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: shop, labels: { app: shop } }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: shop } }
+  strategy: { rollingUpdate: { maxUnavailable: 0, maxSurge: 1 } }
+  template:
+    metadata:
+      labels: { app: shop }
+      annotations:
+        { prometheus.io/scrape: "true", prometheus.io/port: "9090", prometheus.io/path: /metrics }
+    spec:
+      terminationGracePeriodSeconds: 30 # 5 s drain + 20 s for running work, with room to spare
+      securityContext:
+        { runAsNonRoot: true, runAsUser: 1000, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: app
+          image: shop:1.0.0
+          ports: [{ name: http, containerPort: 3000 }, { name: admin, containerPort: 9090 }]
+          env:
+            - { name: REDIS_URL, value: redis://redis:6379 }
+          startupProbe:
+            { httpGet: { path: /livez, port: admin }, periodSeconds: 1, failureThreshold: 30 }
+          livenessProbe: { httpGet: { path: /livez, port: admin }, periodSeconds: 10 }
+          readinessProbe:
+            { httpGet: { path: /readyz, port: admin }, periodSeconds: 2, failureThreshold: 1 }
+          resources: { requests: { cpu: 100m, memory: 128Mi }, limits: { memory: 256Mi } }
+          securityContext:
+            {
+              allowPrivilegeEscalation: false,
+              readOnlyRootFilesystem: true,
+              capabilities: { drop: [ALL] },
+            }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: shop }
+spec:
+  selector: { app: shop }
+  ports: [{ name: http, port: 80, targetPort: http }]

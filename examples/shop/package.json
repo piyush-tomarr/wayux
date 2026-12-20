@@ -1,0 +1,9 @@
+{
+  "name": "shop",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "ioredis": "^6.2.0",
+    "wayu": "^0.1.0"
+  }
+}

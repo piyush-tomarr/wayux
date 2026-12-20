@@ -1,0 +1,136 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import * as z from 'zod'
+import { createApp, route, t } from '../src/index.ts'
+import { http, json } from './support/http.ts'
+
+test('validation: coercion, defaults, unknown keys, every issue reported', async () => {
+  const app = createApp({
+    routes: [
+      route.get(
+        '/s',
+        {
+          query: {
+            page: t.optional(t.int({ min: 1 }), 1),
+            tag: t.optional(t.array(t.string())),
+            on: t.optional(t.boolean()),
+          },
+        },
+        (c) => c.query,
+      ),
+      route.post(
+        '/u',
+        {
+          body: {
+            name: t.string({ min: 2 }),
+            age: t.int(),
+            address: t.object({ zip: t.string() }),
+          },
+        },
+        (c) => c.body,
+      ),
+      route.post('/z', { body: z.object({ n: z.number().min(3) }) }, (c) => c.body.n),
+    ],
+  })
+  assert.deepEqual(await (await http(app, '/s')).json(), { page: 1 })
+  assert.deepEqual(await (await http(app, '/s?page=2&tag=a&tag=b&on=true')).json(), {
+    page: 2,
+    tag: ['a', 'b'],
+    on: true,
+  })
+  assert.deepEqual(await (await http(app, '/s?tag=a')).json(), { page: 1, tag: ['a'] })
+  for (const bad of ['', '0', '1.5', '0x10', 'abc', '%20'])
+    assert.equal((await http(app, `/s?page=${bad}`)).status, 422, bad)
+  assert.deepEqual(
+    await (
+      await http(app, '/u', json({ name: 'Al', age: 3, admin: true, address: { zip: '1', x: 1 } }))
+    ).json(),
+    { name: 'Al', age: 3, address: { zip: '1' } },
+  )
+  const bad = await http(app, '/u', json({ name: 'A', age: '3', address: {} }))
+  assert.equal(bad.headers.get('content-type'), 'application/problem+json')
+  assert.deepEqual(
+    ((await bad.json()) as any).issues.map((i: any) => i.path.join('.')),
+    ['name', 'age', 'address.zip'],
+  )
+  assert.equal((await http(app, '/z', json({ n: 1 }))).status, 422)
+  assert.equal(await (await http(app, '/z', json({ n: 5 }))).json(), 5)
+})
+
+test('the fast query path matches URLSearchParams', async () => {
+  const app = createApp({
+    routes: [
+      route.get(
+        '/',
+        { query: { a: t.optional(t.string()), b: t.optional(t.array(t.string())) } },
+        (c) => c.query,
+      ),
+    ],
+  })
+  for (const q of [
+    'a=1',
+    'a',
+    'a=',
+    '&&a=1&',
+    'a=1&a=2',
+    'b=1&b=2&b',
+    '=x&a=1',
+    'a=b=c',
+    'a=1&b',
+    '__proto__=1&a=2',
+    '',
+  ]) {
+    const real = new URLSearchParams(q),
+      want: Record<string, unknown> = {}
+    if (real.has('a')) want.a = real.getAll('a').at(-1)
+    if (real.has('b')) want.b = real.getAll('b')
+    assert.deepEqual(await (await http(app, `/?${q}`)).json(), want, q)
+  }
+})
+
+test('bodies: limit, bad JSON, wrong type, forms, __proto__', async () => {
+  const app = createApp({
+    bodyLimit: 50,
+    routes: [
+      route.post('/b', { body: t.record(t.unknown()) }, (c) => ({
+        keys: Object.keys(c.body),
+        polluted: ({} as any).x ?? null,
+      })),
+      route.post('/f', { body: { n: t.int(), tag: t.array(t.string()) } }, (c) => c.body),
+    ],
+  })
+  assert.equal((await http(app, '/b', json({ a: 'x'.repeat(60) }))).status, 413)
+  const lying = json({ a: 'x'.repeat(60) })
+  lying.headers = { ...(lying.headers as object), 'content-length': '5' }
+  assert.equal((await http(app, '/b', lying)).status, 413)
+  const chunks = new ReadableStream({
+    start(c) {
+      for (let i = 0; i < 10; i++) c.enqueue(new TextEncoder().encode('          '))
+      c.close()
+    },
+  })
+  assert.equal(
+    (
+      await http(app, '/b', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: chunks,
+        duplex: 'half',
+      } as RequestInit)
+    ).status,
+    413,
+  )
+  assert.equal((await http(app, '/b', { ...json(0), body: '{oops' })).status, 400)
+  assert.equal((await http(app, '/b', { method: 'POST', body: '{}' })).status, 415)
+  assert.equal((await http(app, '/b', { method: 'POST' })).status, 422)
+  assert.equal((await http(app, '/b', { ...json(0), body: '{"__proto__":{"x":1}}' })).status, 422)
+  const form = await http(app, '/f', {
+    method: 'POST',
+    body: new URLSearchParams([
+      ['n', '4'],
+      ['tag', 'a'],
+      ['tag', 'b'],
+    ]),
+  })
+  assert.deepEqual(await form.json(), { n: 4, tag: ['a', 'b'] })
+})

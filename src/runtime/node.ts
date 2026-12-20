@@ -1,0 +1,193 @@
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
+import type { AddressInfo, Socket } from 'node:net'
+import { Readable } from 'node:stream'
+import type { App } from '../app/app.ts'
+import { isPromise } from '../base/promise.ts'
+import type { Reply, Source } from '../http/context.ts'
+import { Fail, tooLarge } from '../http/errors.ts'
+import { isEmpty, join } from '../http/web.ts'
+import type { Listener } from './listener.ts'
+
+// Reads Node's own objects. Building a Request for every call is far slower.
+class NodeSource implements Source {
+  readonly #in: IncomingMessage
+  readonly #out: ServerResponse
+  #request: Request | undefined
+  #abort: AbortController | undefined
+
+  constructor(input: IncomingMessage, output: ServerResponse) {
+    this.#in = input
+    this.#out = output
+  }
+
+  get method() {
+    return this.#in.method!
+  }
+
+  get target() {
+    const url = this.#in.url!
+    if (url.startsWith('/')) return url
+    const { pathname, search } = new URL(url, 'http://localhost') // "http://host/path" or "*"
+    return pathname + search
+  }
+
+  get ip() {
+    return this.#in.socket.remoteAddress
+  }
+
+  get signal() {
+    if (this.#abort) return this.#abort.signal
+    const abort = new AbortController()
+    const out = this.#out
+    const abortIfCut = () => {
+      if (!out.writableFinished) abort.abort()
+    }
+    if (out.destroyed) abortIfCut()
+    else out.once('close', abortIfCut)
+    this.#abort = abort
+    return abort.signal
+  }
+
+  get request() {
+    this.#request ??= this.#buildRequest()
+    return this.#request
+  }
+
+  header(name: string) {
+    const value = this.#in.headers[name.toLowerCase()]
+    if (value === undefined) return null
+    return Array.isArray(value) ? value.join(', ') : value
+  }
+
+  bytes(limit: number) {
+    const input = this.#in
+    if (Number(input.headers['content-length']) > limit) return Promise.reject(tooLarge(limit))
+    return new Promise<Uint8Array>((resolve, reject) => {
+      const chunks: Uint8Array[] = []
+      let size = 0
+      const onData = (chunk: Uint8Array) => {
+        size += chunk.length
+        if (size <= limit) return void chunks.push(chunk)
+        input.off('data', onData).pause()
+        reject(tooLarge(limit))
+      }
+      input.on('data', onData)
+      input.once('end', () => resolve(join(chunks, size)))
+      input.once('error', () => reject(new Fail('invalid_request', 400, 'The body was cut short')))
+    })
+  }
+
+  #buildRequest(): Request {
+    const headers = new Headers()
+    const raw = this.#in.rawHeaders
+    for (let i = 0; i < raw.length; i += 2) headers.append(raw[i]!, raw[i + 1]!)
+    const hasBody = this.method !== 'GET' && this.method !== 'HEAD'
+    return new Request(`http://${this.#in.headers.host ?? 'localhost'}${this.target}`, {
+      method: this.method,
+      headers,
+      signal: this.signal,
+      ...(hasBody && { body: Readable.toWeb(this.#in), duplex: 'half' }),
+    } as RequestInit)
+  }
+}
+
+function send(reply: Reply, input: IncomingMessage, out: ServerResponse, isDraining: boolean) {
+  const { status, headers } = reply
+  const body = isEmpty(input.method!, status) ? null : reply.body
+  if (isDraining || hasUnreadBody(input)) headers.connection = 'close'
+
+  if (reply.body instanceof ReadableStream) {
+    out.writeHead(status, headers)
+    if (body) return void pipe(reply.body, out)
+    void reply.body.cancel()
+    return void out.end()
+  }
+  if (status !== 204 && status !== 304) {
+    headers['content-length'] = String(reply.body ? Buffer.byteLength(reply.body) : 0)
+  }
+  out.writeHead(status, headers)
+  out.end(body)
+}
+
+/** What is left of a body would be read as the next request. */
+function hasUnreadBody(input: IncomingMessage): boolean {
+  if (input.complete) return false
+  const { 'content-length': length, 'transfer-encoding': encoding } = input.headers
+  return encoding !== undefined || Number(length) > 0
+}
+
+async function pipe(body: ReadableStream<Uint8Array>, out: ServerResponse) {
+  const reader = body.getReader()
+  const cancel = () => void reader.cancel().catch(() => {})
+  out.once('close', cancel)
+  try {
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
+      if (!out.write(value)) await writable(out)
+    }
+    out.off('close', cancel)
+    out.end()
+  } catch {
+    out.destroy()
+  }
+}
+
+/** Waits until a slow client has caught up, or is gone. */
+function writable(out: ServerResponse): Promise<void> {
+  if (out.destroyed) return Promise.resolve()
+  return new Promise((resolve) => {
+    const done = () => {
+      out.off('drain', done)
+      out.off('close', done)
+      resolve()
+    }
+    out.once('drain', done)
+    out.once('close', done)
+  })
+}
+
+/** For use inside an existing Node server, Express or Fastify. */
+export const toNodeHandler =
+  (app: App<any>, isDraining = () => false) =>
+  (input: IncomingMessage, out: ServerResponse): void => {
+    const reply = app.handle(new NodeSource(input, out))
+    if (isPromise(reply)) {
+      reply.then((r) => send(r, input, out, isDraining())).catch(() => out.destroy())
+    } else {
+      send(reply, input, out, isDraining())
+    }
+  }
+
+export function listenOnNode(app: App<any>, port: number, hostname?: string): Promise<Listener> {
+  let isDraining = false
+  const server = createServer(toNodeHandler(app, () => isDraining))
+  const sockets = new Set<Socket>()
+  server.on('connection', (socket) => {
+    sockets.add(socket)
+    socket.once('close', () => sockets.delete(socket))
+  })
+
+  const drain = () => {
+    isDraining = true
+  }
+  const close = () =>
+    new Promise<void>((resolve) => {
+      drain()
+      // Connections that become idle later have to be closed too.
+      const sweep = setInterval(() => server.closeIdleConnections(), 50)
+      // `fetch` opens spare connections and never uses them. Node would wait for those.
+      for (const socket of sockets) if (!socket.bytesRead) socket.destroy()
+      server.close(() => {
+        clearInterval(sweep)
+        resolve()
+      })
+    })
+
+  return new Promise((resolve, reject) => {
+    server.once('error', reject)
+    server.listen(port, hostname, () => {
+      resolve({ port: (server.address() as AddressInfo).port, drain, close })
+    })
+  })
+}

@@ -1,0 +1,144 @@
+import { type Maybe, sleep } from '../base/promise.ts'
+import { nextSpan } from '../base/trace.ts'
+import type { Problem } from '../http/errors.ts'
+import { readEvents } from './stream.ts'
+import type { CallOptions, ClientCode, ClientOptions, Result } from './types.ts'
+
+interface Input extends CallOptions {
+  params?: Record<string, unknown>
+  query?: Record<string, unknown>
+  body?: unknown
+}
+type Fetcher = (request: Request) => Maybe<Response>
+
+const FIRST_RETRY_DELAY = 50
+// Sending these twice could do the work twice.
+const UNSAFE_TO_REPEAT = ['POST', 'PATCH']
+const WORTH_RETRYING = [502, 503, 504]
+
+export function createSender(base: string, fetcher: Fetcher, options: ClientOptions) {
+  const { timeout = 30_000, retries = 0 } = options
+
+  return async (method: string, path: string, input: Input): Promise<Result<any, any>> => {
+    const late = new AbortController()
+    const reason = new Error(`No answer within ${timeout} ms`)
+    const timer = setTimeout(() => late.abort(reason), timeout)
+    try {
+      const signal = anySignal([late.signal, input.signal, input.from?.signal])
+      const request = await buildRequest(base, method, path, input, options, signal)
+      const tries = UNSAFE_TO_REPEAT.includes(method) ? 1 : 1 + retries
+      return await readResult(await sendWithRetries(fetcher, request, tries))
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error)
+      return { data: null, error: problem('network', 0, detail), status: 0, headers: null }
+    } finally {
+      clearTimeout(timer)
+    }
+  }
+}
+
+async function buildRequest(
+  base: string,
+  method: string,
+  path: string,
+  input: Input,
+  options: ClientOptions,
+  signal: AbortSignal,
+): Promise<Request> {
+  const shared = typeof options.headers === 'function' ? await options.headers() : options.headers
+  const headers = new Headers({ ...shared, ...input.headers })
+  if (input.from && !headers.has('traceparent')) {
+    headers.set('traceparent', nextSpan(input.from.traceparent))
+  }
+  const isForm = input.body instanceof FormData || input.body instanceof URLSearchParams
+  const isJson = input.body !== undefined && !isForm
+  if (isJson) headers.set('content-type', 'application/json')
+  const body = isJson ? JSON.stringify(input.body) : ((input.body as BodyInit | undefined) ?? null)
+  const url = base + fillPath(path, input.params) + toSearch(input.query)
+  return new Request(url, { method, headers, body, signal })
+}
+
+async function sendWithRetries(fetcher: Fetcher, request: Request, tries: number) {
+  const { signal } = request
+  for (let attempt = 1; ; attempt++) {
+    const isLast = attempt >= tries
+    try {
+      const response = await orAbort(fetcher(isLast ? request : request.clone()), signal)
+      if (isLast || !WORTH_RETRYING.includes(response.status)) return response
+      await response.body?.cancel()
+    } catch (error) {
+      if (isLast || signal.aborted) throw error
+    }
+    await orAbort(sleep(FIRST_RETRY_DELAY * 2 ** (attempt - 1) * (0.5 + Math.random())), signal)
+  }
+}
+
+async function readResult(response: Response): Promise<Result<any, any>> {
+  const { status, headers, ok } = response
+  const type = headers.get('content-type') ?? ''
+  try {
+    if (ok) return { data: await readData(response, type), error: null, status, headers }
+    const text = await response.text()
+    const error = type.includes('json') ? JSON.parse(text) : null
+    if (error?.code) return { data: null, error, status, headers }
+    return {
+      data: null,
+      error: problem('bad_response', status, text.slice(0, 200)),
+      status,
+      headers,
+    }
+  } catch (error) {
+    return { data: null, error: problem('bad_response', status, String(error)), status, headers }
+  }
+}
+
+function readData(response: Response, type: string): unknown {
+  if (type.startsWith('text/event-stream')) return readEvents(response)
+  if (type.includes('json')) return response.json()
+  return response.status === 204 ? undefined : response.text()
+}
+
+const problem = (code: ClientCode, status: number, detail: string): Problem => ({
+  type: 'about:blank',
+  title: code === 'network' ? 'Network error' : 'Bad response',
+  status,
+  code,
+  detail,
+})
+
+function fillPath(path: string, params: Record<string, unknown> = {}): string {
+  return path.replace(/:([^/]+)|\*/g, (_, name: string = '*') => {
+    const value = String(params[name] ?? '')
+    if (!value) throw new TypeError(`Missing path param "${name}"`)
+    // A wildcard keeps its slashes.
+    return name === '*'
+      ? value.split('/').map(encodeURIComponent).join('/')
+      : encodeURIComponent(value)
+  })
+}
+
+function toSearch(query: Record<string, unknown> = {}): string {
+  const out = new URLSearchParams()
+  for (const [key, value] of Object.entries(query)) {
+    for (const item of Array.isArray(value) ? value : [value]) {
+      if (item !== undefined) out.append(key, String(item))
+    }
+  }
+  const text = out.toString()
+  return text && `?${text}`
+}
+
+const anySignal = (signals: (AbortSignal | undefined)[]) =>
+  AbortSignal.any(signals.filter((s) => s !== undefined))
+
+/** A call inside the process has no connection to cut, so this stops waiting instead. */
+function orAbort<T>(work: Maybe<T>, signal: AbortSignal): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const stop = () => reject(signal.reason)
+    if (signal.aborted) return stop()
+    signal.addEventListener('abort', stop, { once: true })
+    Promise.resolve(work)
+      .then(resolve, reject)
+      .finally(() => signal.removeEventListener('abort', stop))
+  })
+}

@@ -1,0 +1,80 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { createClient } from '../src/client/client.ts'
+import { createApp, route, serve } from '../src/index.ts'
+import { createSample } from './support/sample-app.ts'
+
+async function exercise(
+  api: ReturnType<typeof createClient<ReturnType<typeof createSample>['app']>>,
+) {
+  assert.equal((await api['GET /v1']()).data, 'index')
+  assert.deepEqual((await api['GET /v1/users/:id']({ params: { id: 3 } })).data, { id: 3 })
+  const missing = await api['GET /v1/users/:id']({ params: { id: 10 } })
+  assert.equal(missing.error?.code, 'not_found')
+  assert.equal(missing.status, 404)
+  const echo = await api['POST /v1/echo']({ body: { text: 'h\u00e9llo' } })
+  assert.equal(echo.status, 201)
+  assert.deepEqual(echo.data, { text: 'h\u00e9llo' })
+  assert.equal(
+    (await api['POST /v1/echo']({ body: { text: 'x'.repeat(2000) } })).error?.code,
+    'too_large',
+  )
+  assert.equal((await api['GET /v1']()).data, 'index')
+  const list: number[] = []
+  for await (const x of (await api['GET /v1/count/:n']({ params: { n: 3 } })).data!) list.push(x.i)
+  assert.deepEqual(list, [0, 1, 2])
+  await assert.rejects(async () => {
+    for await (const _ of (await api['GET /v1/break']()).data!);
+  }, /Something went wrong/)
+  assert.equal((await api['GET /v1/raw']()).data, 'GET /v1/raw')
+}
+
+test('client, in process', async () => {
+  await exercise(createClient(createSample().app))
+})
+
+test('client, over a real server, and a closed stream stops the handler', async () => {
+  const { app, closed } = createSample()
+  const server = await serve(app, { port: 0, hostname: '127.0.0.1' })
+  try {
+    const api = createClient<typeof app>(server.url)
+    await exercise(api)
+    const before = closed()
+    for await (const _ of (await api['GET /v1/count/:n']({ params: { n: 100000 } })).data!) break
+    for (let i = 0; i < 100 && closed() === before; i++) await new Promise((r) => setTimeout(r, 10))
+    assert.equal(closed(), before + 1)
+  } finally {
+    await server.close()
+  }
+  assert.equal(
+    (await createClient<typeof app>('http://127.0.0.1:1')['GET /v1']()).error?.code,
+    'network',
+  )
+})
+
+test('client: timeout and retries, never for POST', async () => {
+  let calls = 0
+  const app = createApp({
+    routes: [
+      route.get('/slow', async () => {
+        await new Promise((r) => setTimeout(r, 200))
+        return 1
+      }),
+      route.get('/flaky', { errors: { busy: 503 } }, (c) => {
+        if (++calls < 3) throw c.fail('busy')
+        return calls
+      }),
+      route.post('/flaky', { errors: { busy: 503 } }, (c) => {
+        calls++
+        throw c.fail('busy')
+      }),
+    ],
+  })
+  const slow = await createClient(app, { timeout: 20 })['GET /slow']()
+  assert.equal(slow.error?.code, 'network')
+  assert.match(slow.error!.detail!, /No answer within 20 ms/)
+  assert.equal((await createClient(app, { retries: 2 })['GET /flaky']()).data, 3)
+  calls = 0
+  assert.equal((await createClient(app, { retries: 2 })['POST /flaky']()).error?.code, 'busy')
+  assert.equal(calls, 1)
+})

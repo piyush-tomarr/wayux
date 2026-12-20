@@ -1,0 +1,70 @@
+# Plan
+
+**Goal:** the first choice for people who want to start with a monolith and split it later without rewriting.
+
+**In one line:** *Start as a monolith. Split without rewriting.*
+
+Take the first open task, finish it in one commit, tick it, and repeat.
+
+## Decided
+
+| Topic | Decision | Reason |
+|---|---|---|
+| What we promise | One codebase, four layouts. Not "the fastest" | Fastify is still faster on Node |
+| Main rivals | Encore and NestJS | Encore can split services too, but with its own tools. Wayu is only an npm package |
+| Packages | One package with separate entry points, such as `wayu/kafka` | One person can look after it |
+| Kafka client | `@platformatic/kafka`, with `@confluentinc/kafka-javascript` as plan B | Plain JavaScript, no compiler in Alpine images, still maintained |
+| WebSockets | `crossws` as an optional peer | One API for all runtimes |
+| Outbox | PostgreSQL only at first | One that works well is better than three |
+| `Broker` change | Once, in M1-2, for both M1 and M2 | People with their own broker change it once |
+| Languages | English in the repository | More people can help |
+| Versions | Newest tools, oldest users. See [docs/VERSIONS.md](docs/VERSIONS.md) | |
+
+**Not before 1.0:** ORM, dependency injection, decorators, GraphQL, gRPC, server-side rendering, code generators, cloud services.
+
+## Tasks
+
+### M0: ready to open, v0.1, 21 to 27 December 2026 ([details](plans/m0.md))
+- [ ] M0-1 Package details and community files
+- [ ] M0-2 Workers and Deno in CI
+- [ ] M0-3 Publishing workflow
+
+### M1: Kafka, v0.2, 28 December to 17 January ([details](plans/m1.md))
+- [ ] M1-1 Try the Kafka client
+- [ ] M1-2 New `Broker` interface
+- [ ] M1-3 Track finished offsets
+- [ ] M1-4 Queues by key
+- [ ] M1-5 `kafkaBroker`
+- [ ] M1-6 Rebalance and shutdown
+- [ ] M1-7 Kill the consumers
+- [ ] M1-8 Docs
+
+### M2: no lost events, v0.3, 18 January to 7 February ([details](plans/m2.md))
+- [ ] M2-1 `transaction` and tables
+- [ ] M2-2 `outbox`
+- [ ] M2-3 `once`
+- [ ] M2-4 Cleanup and metrics
+- [ ] M2-5 The shop example on PostgreSQL
+- [ ] M2-6 100 times `kill -9`
+
+### M3: the usual parts, v0.4, 8 to 28 February ([details](plans/m3.md))
+- [ ] M3-1 Correct `c.ip`
+- [ ] M3-2 WebSockets on the server
+- [ ] M3-3 WebSockets in the client
+- [ ] M3-4 File uploads
+- [ ] M3-5 `jwt`
+- [ ] M3-6 `rateLimit`
+- [ ] M3-7 Limit running requests
+
+### M4: ready for everyone, v0.5, 1 to 21 March ([details](plans/m4.md))
+- [ ] M4-1 Check the code in the docs
+- [ ] M4-2 Website
+- [ ] M4-3 Real Kubernetes in CI
+- [ ] M4-4 New benchmarks, with Encore
+- [ ] M4-5 Twelve good first issues
+
+Versions and betas are in [docs/VERSIONS.md](docs/VERSIONS.md).
+
+## Notes
+
+Date, task, what a later task needs to know.

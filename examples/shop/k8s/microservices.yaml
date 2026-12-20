@@ -1,0 +1,87 @@
+# The same image as the monolith, split by MODULES.
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: orders, labels: { app: orders } }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: orders } }
+  strategy: { rollingUpdate: { maxUnavailable: 0, maxSurge: 1 } }
+  template:
+    metadata:
+      labels: { app: orders }
+      annotations:
+        { prometheus.io/scrape: "true", prometheus.io/port: "9090", prometheus.io/path: /metrics }
+    spec:
+      terminationGracePeriodSeconds: 30 # 5 s drain + 20 s for running work, with room to spare
+      securityContext:
+        { runAsNonRoot: true, runAsUser: 1000, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: app
+          image: shop:1.0.0
+          ports: [{ name: http, containerPort: 3000 }, { name: admin, containerPort: 9090 }]
+          env:
+            - { name: MODULES, value: orders }
+            - { name: BILLING_URL, value: http://billing }
+            - { name: REDIS_URL, value: redis://redis:6379 }
+          startupProbe:
+            { httpGet: { path: /livez, port: admin }, periodSeconds: 1, failureThreshold: 30 }
+          livenessProbe: { httpGet: { path: /livez, port: admin }, periodSeconds: 10 }
+          readinessProbe:
+            { httpGet: { path: /readyz, port: admin }, periodSeconds: 2, failureThreshold: 1 }
+          resources: { requests: { cpu: 100m, memory: 128Mi }, limits: { memory: 256Mi } }
+          securityContext:
+            {
+              allowPrivilegeEscalation: false,
+              readOnlyRootFilesystem: true,
+              capabilities: { drop: [ALL] },
+            }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: orders }
+spec:
+  selector: { app: orders }
+  ports: [{ name: http, port: 80, targetPort: http }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: billing, labels: { app: billing } }
+spec:
+  replicas: 3
+  selector: { matchLabels: { app: billing } }
+  strategy: { rollingUpdate: { maxUnavailable: 0, maxSurge: 1 } }
+  template:
+    metadata:
+      labels: { app: billing }
+      annotations:
+        { prometheus.io/scrape: "true", prometheus.io/port: "9090", prometheus.io/path: /metrics }
+    spec:
+      terminationGracePeriodSeconds: 30 # 5 s drain + 20 s for running work, with room to spare
+      securityContext:
+        { runAsNonRoot: true, runAsUser: 1000, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: app
+          image: shop:1.0.0
+          ports: [{ name: http, containerPort: 3000 }, { name: admin, containerPort: 9090 }]
+          env:
+            - { name: MODULES, value: billing }
+            - { name: REDIS_URL, value: redis://redis:6379 }
+          startupProbe:
+            { httpGet: { path: /livez, port: admin }, periodSeconds: 1, failureThreshold: 30 }
+          livenessProbe: { httpGet: { path: /livez, port: admin }, periodSeconds: 10 }
+          readinessProbe:
+            { httpGet: { path: /readyz, port: admin }, periodSeconds: 2, failureThreshold: 1 }
+          resources: { requests: { cpu: 100m, memory: 128Mi }, limits: { memory: 256Mi } }
+          securityContext:
+            {
+              allowPrivilegeEscalation: false,
+              readOnlyRootFilesystem: true,
+              capabilities: { drop: [ALL] },
+            }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: billing }
+spec:
+  selector: { app: billing }
+  ports: [{ name: http, port: 80, targetPort: http }]

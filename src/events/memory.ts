@@ -1,0 +1,66 @@
+import type { Broker, MessageHandler } from './broker.ts'
+
+export interface MemoryBroker extends Broker {
+  /** Events that failed every try. */
+  readonly dead: { topic: string; message: string }[]
+}
+
+/** Runs inside one process and loses waiting events when it dies. For development and tests. */
+export function memoryBroker(): MemoryBroker {
+  const topics = new Map<string, Map<string, Queue>>()
+  const dead: MemoryBroker['dead'] = []
+  return {
+    dead,
+    async publish(topic, message) {
+      if (topic.includes('.dead.')) dead.push({ topic, message })
+      for (const queue of topics.get(topic)?.values() ?? []) queue.push(message)
+    },
+    async subscribe(topic, group, concurrency, handle) {
+      const groups = topics.get(topic) ?? new Map<string, Queue>()
+      const queue = new Queue(concurrency, handle)
+      topics.set(topic, groups.set(group, queue))
+      return async () => {
+        await queue.drain()
+        groups.delete(group)
+      }
+    },
+    ready: async () => true,
+    close: async () => {},
+  }
+}
+
+class Queue {
+  readonly #concurrency: number
+  readonly #handle: MessageHandler
+  readonly #waiting: string[] = []
+  readonly #running = new Set<Promise<void>>()
+
+  constructor(concurrency: number, handle: MessageHandler) {
+    this.#concurrency = concurrency
+    this.#handle = handle
+  }
+
+  push(message: string) {
+    this.#waiting.push(message)
+    this.#fill()
+  }
+
+  async drain() {
+    while (this.#running.size) await Promise.all(this.#running)
+  }
+
+  #fill() {
+    while (this.#waiting.length && this.#running.size < this.#concurrency) {
+      const job: Promise<void> = this.#work(this.#waiting.shift()!).then(() => {
+        this.#running.delete(job)
+        this.#fill()
+      })
+      this.#running.add(job)
+    }
+  }
+
+  async #work(message: string) {
+    await null // lets `publish` return before the work starts
+    await this.#handle(message, 1).catch(() => {})
+  }
+}
