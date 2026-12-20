@@ -22,3 +22,20 @@ test('openapi', async () => {
     'number',
   )
 })
+
+test('the docs page runs only the pinned reference script', async () => {
+  const response = await http(createSample().app, '/docs')
+  const page = await response.text()
+  const [tag] = page.match(/<script src=[^>]+>/) ?? []
+  assert.match(tag!, /@scalar\/api-reference@\d+\.\d+\.\d+\//)
+  assert.match(tag!, /integrity="sha256-[A-Za-z0-9+/]+=*"/)
+  assert.match(tag!, /crossorigin="anonymous"/)
+  const src = /src="([^"]+)"/.exec(tag!)?.[1] ?? 'missing'
+  const policy = response.headers.get('content-security-policy') ?? ''
+  assert.match(policy, new RegExp(`script-src ${src.replaceAll('.', '\\.')};`))
+
+  const servers = [{ url: 'https://api.example.com/v1' }, { url: '/relative' }]
+  const app = createApp({ routes: [], docs: { title: 'T', version: '1', servers } })
+  const withServers = (await http(app, '/docs')).headers.get('content-security-policy')
+  assert.match(withServers!, /connect-src 'self' https:\/\/api\.example\.com;/)
+})

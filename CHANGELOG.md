@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- The client refuses a path param that is `.` or `..`. Before, `{ name: '..' }` sent the request to another route.
+- The `/docs` page loads `@scalar/api-reference` 1.89.0 with an integrity hash, and sends a Content-Security-Policy. The page may only call its own origin and the `servers` in the docs options.
+
 ## 0.1.0
 
 The first release.

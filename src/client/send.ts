@@ -111,10 +111,17 @@ function fillPath(path: string, params: Record<string, unknown> = {}): string {
     const value = String(params[name] ?? '')
     if (!value) throw new TypeError(`Missing path param "${name}"`)
     // A wildcard keeps its slashes.
-    return name === '*'
-      ? value.split('/').map(encodeURIComponent).join('/')
-      : encodeURIComponent(value)
+    const segments = name === '*' ? value.split('/') : [value]
+    return segments.map((segment) => toSegment(name, segment)).join('/')
   })
+}
+
+// URLs drop "." and ".." even when encoded, so a request would reach another route.
+function toSegment(name: string, value: string): string {
+  if (value === '.' || value === '..') {
+    throw new TypeError(`Path param "${name}" cannot be "." or ".."`)
+  }
+  return encodeURIComponent(value)
 }
 
 function toSearch(query: Record<string, unknown> = {}): string {

@@ -78,3 +78,27 @@ test('client: timeout and retries, never for POST', async () => {
   assert.equal((await createClient(app, { retries: 2 })['POST /flaky']()).error?.code, 'busy')
   assert.equal(calls, 1)
 })
+
+test('client: a path param cannot climb out of its route', async () => {
+  const seen: string[] = []
+  const app = createApp({
+    routes: [
+      route.get('/files/:name', (c) => c.params.name),
+      route.get('/files/*', (c) => c.params['*']),
+    ],
+  })
+  const fetcher = (request: Request) => {
+    seen.push(new URL(request.url).pathname)
+    return app.fetch(request)
+  }
+  const api = createClient(app, { fetch: fetcher })
+  for (const name of ['..', '.']) {
+    const result = await api['GET /files/:name']({ params: { name } })
+    assert.equal(result.error?.code, 'network')
+    assert.match(result.error!.detail!, /cannot be "\." or "\.\."/)
+  }
+  const climbed = await api['GET /files/*']({ params: { '*': 'a/../../admin' } })
+  assert.equal(climbed.error?.code, 'network')
+  assert.deepEqual(seen, [])
+  assert.equal((await api['GET /files/:name']({ params: { name: '..a' } })).data, '..a')
+})

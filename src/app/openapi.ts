@@ -119,6 +119,11 @@ const problem = (description: string, schema: object) => ({
   content: { 'application/problem+json': { schema } },
 })
 
+// To update: change the version, take the file's sha256 from jsDelivr, and run the docs page test.
+const REFERENCE_SCRIPT =
+  'https://cdn.jsdelivr.net/npm/@scalar/api-reference@1.89.0/dist/browser/standalone.js'
+const REFERENCE_HASH = 'sha256-Ai3OecS0N3GsPMHi4ljGxiZ+q2g6qgA2npo1iqe6Hs0='
+
 const DOCS_PAGE = `<!doctype html>
 <html>
   <head>
@@ -128,20 +133,42 @@ const DOCS_PAGE = `<!doctype html>
   </head>
   <body>
     <script id="api-reference" data-url="/openapi.json"></script>
-    <script src="https://cdn.jsdelivr.net/npm/@scalar/api-reference@1"></script>
+    <script src="${REFERENCE_SCRIPT}" integrity="${REFERENCE_HASH}" crossorigin="anonymous"></script>
   </body>
 </html>`
 
 /** Serves the document and a page to read it. */
 export function docRoutes(routes: readonly AnyRoute[], info: OpenApiInfo): AnyRoute[] {
   let json: string | undefined
+  const headers = {
+    'content-type': 'text/html;charset=utf-8',
+    'content-security-policy': toDocsPolicy(info.servers ?? []),
+  }
   return [
     route.get('/openapi.json', () => {
       json ??= JSON.stringify(openapi(routes, info))
       return new Response(json, { headers: { 'content-type': 'application/json' } })
     }),
-    route.get('/docs', () => {
-      return new Response(DOCS_PAGE, { headers: { 'content-type': 'text/html;charset=utf-8' } })
-    }),
+    route.get('/docs', () => new Response(DOCS_PAGE, { headers })),
   ]
+}
+
+// The page runs on the API's own origin: one pinned script, and calls only to the listed servers.
+function toDocsPolicy(servers: readonly { url: string }[]): string {
+  const origins = servers
+    .filter((server) => URL.canParse(server.url))
+    .map((server) => new URL(server.url).origin)
+    .filter((origin) => origin.startsWith('http'))
+  return [
+    "default-src 'self'",
+    `script-src ${REFERENCE_SCRIPT}`,
+    "style-src 'self' 'unsafe-inline' https://fonts.scalar.com",
+    "font-src 'self' data: https://fonts.scalar.com",
+    "img-src 'self' data: https:",
+    ["connect-src 'self'", ...new Set(origins)].join(' '),
+    "worker-src 'self' blob:",
+    "base-uri 'none'",
+    "form-action 'none'",
+    "frame-ancestors 'none'",
+  ].join('; ')
 }
