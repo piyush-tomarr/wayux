@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Note
+
+- The package is named `wayux` on npm, because npm does not allow `wayu`. Import from `wayux`, `wayux/client`, `wayux/redis` and `wayux/node`.
+
 ### Fixed
 
 - The client refuses a path param that is `.` or `..`. Before, `{ name: '..' }` sent the request to another route.

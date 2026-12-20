@@ -1,6 +1,6 @@
 import { Redis } from 'ioredis'
-import { createBus, event, memoryBroker, t } from 'wayu'
-import { redisBroker } from 'wayu/redis'
+import { createBus, event, memoryBroker, t } from 'wayux'
+import { redisBroker } from 'wayux/redis'
 
 export const OrderPlaced = event('order.placed', {
   id: t.string(),
