@@ -23,8 +23,9 @@ Code is read far more often than it is written. Someone new should understand a 
 | Conversion | `to` + result | `toProblem`, `toSchema` |
 | Constant | capitals | `MAX_BACKOFF` |
 | Type | what it gives | `PathParam`, `RouteContext` |
+| Internal field | `_` + name | `_types`, `_after` |
 
-No short forms such as `ctx`, `req2` or `cfg`. The only one-letter names are `c` for the context, `t` for the schema builder, and loop or callback values used on the same line.
+No short forms such as `ctx`, `req2` or `cfg`. The only one-letter names are `c` for the context, `t` for the schema builder, type parameters such as `K` and `X`, and loop or callback values used on the same line.
 
 ## Comments
 
@@ -52,8 +53,8 @@ const bytes = new Uint8Array(await request.arrayBuffer())
 - Return early instead of nesting:
 
 ```ts
-if (value === undefined) return issue(v, 'is required')
-if (value.length > max) return issue(v, `must be at most ${max} characters`)
+if (value === undefined) return issue(field, 'is required')
+if (value.length > max) return issue(field, `must be at most ${max} characters`)
 return value
 ```
 
@@ -71,7 +72,7 @@ return value
 - `any` is fine inside, never in what users see. Public functions have exact types.
 - Use `const` type parameters, so users never write `as const`.
 - Use `readonly` for options and shared data.
-- No `enum`, no `namespace`, no constructor shortcuts. Node runs our TypeScript without a build, and it cannot run those.
+- No `enum`, no `namespace`, no constructor shortcuts. Node runs our TypeScript without a build, and it cannot run those. `erasableSyntaxOnly` in `tsconfig.json` refuses them.
 
 ## Advanced techniques
 

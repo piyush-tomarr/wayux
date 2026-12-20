@@ -15,7 +15,7 @@ npm run compat -- node=20 typescript=5.0           # tries other versions, see d
 node --test --test-name-pattern="cors" test/reply.test.ts
 ```
 
-`npm run verify` needs `REDIS_URL` and Bun. It must print `VERIFIED`. A skipped test counts as a failure.
+`npm run verify` needs `REDIS_URL` and Bun. It must print `VERIFIED`. A skipped test counts as a failure. Deno is checked by `npm run compat` and CI, not by `verify`.
 
 ## Where to look
 

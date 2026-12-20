@@ -18,7 +18,7 @@ Every row is tested with the package as users install it: `npm run compat`.
 
 Last run: 20 December 2026. The Redis range comes from the commands we use. That run used Redis 7.0, and CI covers the others.
 
-Two parts need newer versions: `wayu/kafka` will need Node 22.22, because its client does. Contributors need Node 22.18.
+Two parts need newer versions: `wayu/kafka` will need Node 22.22, because its client does. It checks the version when it starts and says what to upgrade. Contributors need Node 22.18, and 22.22 once `wayu/kafka` is in the repository.
 
 ### How long we keep an old version
 
@@ -41,7 +41,7 @@ Two parts need newer versions: `wayu/kafka` will need Node 22.22, because its cl
 | Minor after 1.0 | 1.**3**.0 | Features only |
 | Major | **2**.0.0 | Breaking changes that 1.x warned about |
 | Beta | 0.2.0-**beta.1** | Anything. Install with `npm i wayu@next` |
-| Candidate | 1.0.0-**rc.1** | Fixes only, after the last beta |
+| Candidate | 1.0.0-**rc.1** | Fixes only |
 
 npm tags: `latest` is for everyone, `next` is for betas and candidates. Only the newest minor gets fixes before 1.0. After 1.0 the last minor of the previous major gets security fixes for 12 months.
 
@@ -63,7 +63,7 @@ Each release does one thing that a user can notice.
 |---|---|---|
 | 0.2.0-beta.1 | New `Broker` interface with `id`, `key`, `tx` and `start`. Redis and memory use it | The broker contract passes |
 | 0.2.0-beta.2 | `wayu/kafka`: publish, consume, order by key | The contract passes on Kafka |
-| 0.2.0-beta.3 | Rebalance and shutdown | 10,000 events survive killed consumers, 5 runs in a row |
+| 0.2.0-beta.3 | Rebalance and shutdown | None of 10,000 events is lost when consumers are killed, 5 runs in a row. Duplicates are allowed |
 | 0.2.0 | Docs | |
 
 **Breaks:** people who wrote their own broker. `publish` gets a third argument.
@@ -74,7 +74,7 @@ Each release does one thing that a user can notice.
 |---|---|---|
 | 0.3.0-beta.1 | `wayu/postgres`: `transaction` and `outbox` | A rollback sends nothing, and an outage loses nothing |
 | 0.3.0-beta.2 | `once`, cleanup, outbox metrics | 20 calls at the same time do the work once |
-| 0.3.0 | The shop example on PostgreSQL, docs | 100 random `kill -9` and each order is charged once |
+| 0.3.0 | The shop example on PostgreSQL, docs | 100 random `kill -9` and each order is charged once, even when its event arrives twice |
 
 ### 0.4: the usual parts (February 2027)
 
@@ -100,5 +100,5 @@ Each release does one thing that a user can notice.
 | Version | Contents | Ready when |
 |---|---|---|
 | 0.6 to 0.9 | What users ask for most. Every breaking change we still want | |
-| 1.0.0-rc.1 | No new features from here | 8 weeks without a breaking change |
+| 1.0.0-rc.1 | No new features from here | The last 0.x release went 8 weeks without a breaking change |
 | 1.0.0 | The same code as the last candidate | 3 projects of other people ran it for a month |
