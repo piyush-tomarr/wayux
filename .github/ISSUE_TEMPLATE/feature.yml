@@ -1,0 +1,16 @@
+name: Feature
+description: Something you need that Wayu does not do yet
+labels: [feature]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What are you trying to do, and what stops you today?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea
+      description: How could Wayu help? Code you would like to write is welcome.

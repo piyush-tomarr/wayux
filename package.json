@@ -4,6 +4,12 @@
   "description": "A TypeScript backend framework where every route stands on its own: typed errors, typed client, no magic scopes.",
   "type": "module",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/raven-clown/wayu.git"
+  },
+  "homepage": "https://github.com/raven-clown/wayu#readme",
+  "bugs": "https://github.com/raven-clown/wayu/issues",
   "sideEffects": false,
   "files": [
     "dist"
