@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- A route can set `deprecated: true` to mark it as going away in the OpenAPI document. The route still works the same.
+
 ### Fixed
 
 - `openapi()` keeps a route path such as `/__proto__` as a plain key, and turns every `*` in a path into `{rest}`.
