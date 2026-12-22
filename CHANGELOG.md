@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Fixed
+
+- Closing the server ends when a client keeps a stream or a request open. After `grace` (20 seconds) the rest is cut, and modules and consumers stop. That is true for `close()` too. The app used to wait forever, or exit with 1 on SIGTERM without stopping them. Deno and Bun 1.1 cannot cut a connection, so there the app only stops waiting.
+- Bun: a handler or a stream may be quiet for 255 seconds, the most Bun allows. The connection used to drop after 10.
+- Client types: a param in a `group` prefix, such as `group('/t/:tenant', ...)`, is part of `params`. The call without it compiled and always failed.
+
 ## 0.1.2
 
 Fixes from going through all of the code. Please update: one request could stop a Node server on 0.1.0 and 0.1.1.
