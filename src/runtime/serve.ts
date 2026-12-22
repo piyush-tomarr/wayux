@@ -52,13 +52,18 @@ export async function serve(app: App<any>, options: ServeOptions = {}): Promise<
       await closeWithin(server, grace)
       await app.stop()
       if (admin) await closeWithin(admin, ADMIN_GRACE)
-    })()
+    })().finally(ignoreSignals)
     return closing
   }
-  if (signals) exitOnSignal(() => close(drain), drain + grace + TIME_TO_STOP)
+  const ignoreSignals = signals
+    ? exitOnSignal(() => close(drain), drain + grace + TIME_TO_STOP)
+    : undefined
+  // An IPv6 address needs brackets in a URL.
+  const isBare = hostname?.includes(':') && !hostname.startsWith('[')
+  const host = isBare ? `[${hostname}]` : (hostname ?? 'localhost')
   return {
     port: server.port,
-    url: `http://${hostname ?? 'localhost'}:${server.port}`,
+    url: `http://${host}:${server.port}`,
     close: () => close(0),
   }
 }
@@ -105,6 +110,7 @@ async function startApp(
   }
 }
 
+/** Returns a function that stops listening, so a closed server leaves nothing behind. */
 function exitOnSignal(close: () => Promise<void>, limit: number) {
   const { process } = globalThis as any
   if (!process?.on) return
@@ -119,4 +125,8 @@ function exitOnSignal(close: () => Promise<void>, limit: number) {
   }
   process.once('SIGTERM', quit)
   process.once('SIGINT', quit)
+  return () => {
+    process.off('SIGTERM', quit)
+    process.off('SIGINT', quit)
+  }
 }

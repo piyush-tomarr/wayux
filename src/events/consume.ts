@@ -33,7 +33,8 @@ export function consume(
     if (closing.aborted) throw error
   }
 
-  const work = async (message: string, info: EventInfo, data: unknown) => {
+  const work = async (message: string, info: EventInfo, first: unknown) => {
+    let data = first
     for (let attempt = 1; ; attempt++) {
       try {
         await handler(data, { ...info, attempt })
@@ -42,6 +43,9 @@ export function consume(
         if (attempt > retries) return bury(message, { ...info, attempt }, error)
         await pause(attempt, error)
       }
+      // The last try may have changed its data. A check that fails only now does not count.
+      const again = open(event, message)
+      if (!again.error) data = again.data
     }
   }
 

@@ -111,3 +111,101 @@ test('a module that cannot subscribe to everything handles nothing', async () =>
   await new Promise((resolve) => setImmediate(resolve))
   assert.equal(handled, 0)
 })
+
+test('every try gets the event as it was published', async () => {
+  const Paid = event('paid', { amount: t.number(), lines: t.array(t.string()) })
+  const bus = createBus(memoryBroker())
+  const seen: string[] = []
+  const pay = on(Paid, { backoff: 1 }, (data) => {
+    seen.push(JSON.stringify(data))
+    data.amount *= 100
+    data.lines.push('fee')
+    if (seen.length < 3) throw new Error('later')
+  })
+  const app = createApp({ bus, modules: [defineModule('a', { consumers: [pay] })] })
+  await app.start()
+  await bus.publish(Paid, { amount: 12.5, lines: ['book'] })
+  await until(() => seen.length === 3)
+  assert.deepEqual(seen, Array(3).fill('{"amount":12.5,"lines":["book"]}'))
+  await app.stop()
+})
+
+test('a retry still runs when the event would not pass its checks any more', async () => {
+  let isExpired = false
+  const Offer = event('offer', z.object({ n: z.number().refine(() => !isExpired, 'expired') }))
+  const broker = memoryBroker()
+  const bus = createBus(broker)
+  const seen: number[] = []
+  const take = on(Offer, { backoff: 1 }, ({ n }) => {
+    isExpired = true
+    if (seen.push(n) < 3) throw new Error('later')
+  })
+  const app = createApp({ bus, modules: [defineModule('a', { consumers: [take] })] })
+  await app.start()
+  await bus.publish(Offer, { n: 1 })
+  await until(() => seen.length === 3)
+  assert.equal(broker.dead.length, 0)
+  await app.stop()
+})
+
+test('stopping one copy of a module leaves the events to the other', async () => {
+  const Moved = event('moved', { id: t.int() })
+  for (const first of [0, 1]) {
+    const broker = memoryBroker()
+    const seen: string[] = []
+    const apps = ['one', 'two'].map((who) =>
+      createApp({
+        bus: createBus(broker),
+        modules: [
+          defineModule('a', { consumers: [on(Moved, ({ id }) => void seen.push(`${who}${id}`))] }),
+        ],
+      }),
+    )
+    for (const app of apps) await app.start()
+    const publish = (id: number) => createBus(broker).publish(Moved, { id })
+    await publish(1)
+    await until(() => seen.length === 1)
+    await apps[first]!.stop()
+    await publish(2)
+    await until(() => seen.length === 2)
+    assert.equal(seen[1], first === 0 ? 'two2' : 'one2')
+    await apps[1 - first]!.stop()
+  }
+})
+
+test('while one copy of a module finishes its work, the other gets the new events', async () => {
+  const Moved = event('moved', { id: t.int() })
+  const broker = memoryBroker()
+  const seen: string[] = []
+  let finish = () => {}
+  const slow = new Promise<void>((resolve) => {
+    finish = resolve
+  })
+  const [old, next] = ['old', 'next'].map((who) =>
+    createApp({
+      bus: createBus(broker),
+      modules: [
+        defineModule('a', {
+          consumers: [
+            on(Moved, async ({ id }) => {
+              seen.push(`${who}${id}`)
+              if (id === 1) await slow
+            }),
+          ],
+        }),
+      ],
+    }),
+  )
+  await old!.start()
+  await next!.start()
+  const bus = createBus(broker)
+  await bus.publish(Moved, { id: 1 })
+  await until(() => seen.length === 1)
+  const stopped = next!.stop()
+  await bus.publish(Moved, { id: 2 })
+  await until(() => seen.length === 2)
+  assert.deepEqual(seen, ['next1', 'old2'])
+  finish()
+  await stopped
+  await old!.stop()
+})

@@ -39,7 +39,8 @@ export function paramReader(path: string, shape: Shape = {}, name = path) {
   }
   if (!names.length) return null
 
-  const schema = toSchema(Object.fromEntries(names.map((key) => [key, shape[key] ?? text])))
+  const own = new Map(Object.entries(shape))
+  const schema = toSchema(Object.fromEntries(names.map((key) => [key, own.get(key) ?? text])))
   return (values: readonly string[]) => {
     const raw: Record<string, string> = {}
     for (let i = 0; i < names.length; i++) raw[names[i]!] = decode(values[i]!, names[i]!)

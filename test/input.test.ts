@@ -198,6 +198,32 @@ test('a key that the types call optional may be missing', async () => {
   assert.equal((await http(app, '/strict', json({}))).status, 422)
 })
 
+test('a field may be named like something every object has', async () => {
+  const shape = { constructor: t.optional(t.string()), toString: t.optional(t.string()) }
+  class Row {
+    get toString(): any {
+      return 'from a getter'
+    }
+  }
+  const app = createApp({
+    routes: [
+      route.post('/', { body: shape, returns: shape }, (c) => c.body),
+      route.post('/strict', { body: { valueOf: t.string() } }, () => 1),
+      route.get('/row', { returns: { toString: t.string() } }, () => new Row()),
+      route.get('/p/:constructor', (c) => c.params.constructor),
+    ],
+  })
+  assert.equal(await (await http(app, '/p/x')).text(), 'x')
+  const empty = await http(app, '/', json({}))
+  assert.equal(empty.status, 200)
+  assert.deepEqual(await empty.json(), {})
+  const full = { constructor: 'a', toString: 'b' }
+  assert.deepEqual(await (await http(app, '/', json(full))).json(), full)
+  const missing = (await (await http(app, '/strict', json({}))).json()) as any
+  assert.equal(missing.issues[0].message, 'is required')
+  assert.deepEqual(await (await http(app, '/row')).json(), { toString: 'from a getter' })
+})
+
 test('query lists work with arrays of Valibot and Zod, and inside unions', async () => {
   const app = createApp({
     routes: [
