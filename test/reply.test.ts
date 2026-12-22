@@ -132,3 +132,34 @@ test('a stream is closed when its reply cannot be sent', async () => {
     await server.close()
   }
 })
+
+test('an error does not keep the headers that described the answer', async () => {
+  const app = createApp({
+    onError: () => {},
+    routes: [
+      route.get('/', (c) => {
+        c.set('cache-control', 'public, max-age=86400')
+        c.set('etag', '"v1"')
+        c.set('content-disposition', 'attachment')
+        c.set('set-cookie', 'a=1')
+        c.set('x-id', '7')
+        throw new Error('db down')
+      }),
+      route.get('/range', { errors: { bad_range: 416 } }, (c) => {
+        c.set('cache-control', 'max-age=60')
+        c.set('content-range', 'bytes */1234')
+        throw c.fail('bad_range')
+      }),
+    ],
+  })
+  const range = await http(app, '/range')
+  assert.equal(range.headers.get('content-range'), 'bytes */1234')
+  assert.equal(range.headers.get('cache-control'), 'max-age=60')
+  const { status, headers } = await http(app, '/')
+  assert.equal(status, 500)
+  assert.equal(headers.get('cache-control'), 'no-store')
+  assert.equal(headers.get('etag'), null)
+  assert.equal(headers.get('content-disposition'), null)
+  assert.deepEqual(headers.getSetCookie(), ['a=1'])
+  assert.equal(headers.get('x-id'), '7')
+})

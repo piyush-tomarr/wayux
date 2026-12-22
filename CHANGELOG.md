@@ -13,6 +13,15 @@
 - `t.number()` and `t.int()` refuse a long wrong value from a query or a form in one pass. A 200 KB value used to block the server for seconds.
 - Client: a call with a signal that is already aborted returns a `network` error without calling the server, and leaves no unhandled rejection.
 - Events: a retry no longer leaves a listener behind, and stopping no longer runs a retry that was waiting. Redis delivers it again later, `memoryBroker()` loses it.
+- An error no longer keeps `etag`, `content-disposition` and other headers that described the answer that failed. On an unexpected error `cache-control` becomes `no-store`.
+- A 422 lists at most 100 problems and cuts very long keys. A 1 MB body could get a 34 MB answer.
+- Query lists work with Valibot and Zod 3 arrays, with Zod lists such as `z.array(z.coerce.date())`, and with `t.array()` inside `t.nullable()` and `t.union()`.
+- A check of a schema library that turns async because it throws gives an error reply. It used to stop the process.
+- `t.unknown()`, and `t.nullable()` or `t.union()` around `t.optional()`, may be missing, as their types say.
+- Node: reading `c.req` with a Host header that is not a host gives a 400. It used to give a 500, or a URL with another path than the one that ran.
+- Client: every retry of a PUT or DELETE sends the whole body.
+- Client, in process: a timeout or an abort ends the stream of a generator route and the wait for any other body. That is a `network` error now, also over HTTP.
+- Events: when a module cannot subscribe to everything, the consumers that did subscribe are stopped.
 - `openapi()` keeps a route path such as `/__proto__` as a plain key, and turns every `*` in a path into `{rest}`.
 
 ### Changed

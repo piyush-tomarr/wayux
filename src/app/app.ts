@@ -110,9 +110,8 @@ export function createApp<
 
   const recover = (c: Context, error: unknown): Maybe<Reply> => {
     if (!(error instanceof Fail)) report(error, c)
-    // It described the answer that failed.
-    if (c._headers) delete c._headers['content-type']
     const fail = error instanceof Fail ? error : internalError()
+    if (c._headers) dropAnswerHeaders(c._headers, fail)
     // `finish` forgets its hooks, so a failing hook gets here once at most.
     try {
       const done = finish(c, problemReply(fail))
@@ -161,6 +160,28 @@ export function createApp<
     ...lifecycle,
     _watch: watch,
   }
+}
+
+const ANSWER_HEADERS = [
+  'content-type',
+  'content-length',
+  'content-encoding',
+  'content-disposition',
+  'content-language',
+  'content-range',
+  'etag',
+  'last-modified',
+  'expires',
+]
+
+/** These described the answer that failed, not the error sent in its place. */
+function dropAnswerHeaders(headers: Reply['headers'], { status }: Fail) {
+  const range = headers['content-range']
+  for (const name of ANSWER_HEADERS) delete headers[name]
+  // A 416 uses it to say how long the whole thing is.
+  if (range && status === 416) headers['content-range'] = range
+  // A declared error may be cached on purpose. A crash never is.
+  if (status === 500 && headers['cache-control']) headers['cache-control'] = 'no-store'
 }
 
 /** Groups a module's routes under its name in the docs. */
