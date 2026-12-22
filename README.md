@@ -174,6 +174,7 @@ The tasks are in [PLAN.md](PLAN.md), and the release rules in [docs/VERSIONS.md]
 | [SUPPORT.md](SUPPORT.md) | Where to ask a question |
 | [SECURITY.md](SECURITY.md) | How to report a security problem |
 | [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) | How we treat each other |
+| [From Express to Wayu](docs/from-express.md) | Move from Express to Wayu with one example |
 
 ## License
 
