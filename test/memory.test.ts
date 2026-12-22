@@ -1,6 +1,10 @@
+import assert from 'node:assert/strict'
+import { getEventListeners } from 'node:events'
 import { test } from 'node:test'
-import { memoryBroker } from '../src/index.ts'
+import { z } from 'zod'
+import { createApp, createBus, defineModule, event, memoryBroker, on } from '../src/index.ts'
 import { contract } from './support/contract.ts'
+import { until } from './support/until.ts'
 
 test('events in memory: every module gets a copy, retries, dead letters', async () => {
   const broker = memoryBroker()
@@ -8,4 +12,81 @@ test('events in memory: every module gets a copy, retries, dead letters', async 
     () => broker,
     async () => broker.dead.length,
   )
+})
+
+test('an event arrives as its schema gives it, and data the consumer could not read is refused', async () => {
+  const Shipped = event('shipped', z.object({ at: z.coerce.date(), tags: z.array(z.string()) }))
+  const Counted = event('counted', z.object({ n: z.string().transform(Number) }))
+  const Gone = event(
+    'gone',
+    z.string().transform(() => undefined),
+  )
+  const Timed = event('timed', z.object({ at: z.unknown().transform(() => Math.random()) }))
+  const Stamped = event('stamped', z.object({ at: z.date() }))
+  const broker = memoryBroker()
+  const bus = createBus(broker)
+  const got: { at: Date; tags: string[] }[] = []
+  const app = createApp({
+    bus,
+    modules: [defineModule('a', { consumers: [on(Shipped, (data) => void got.push(data))] })],
+  })
+  await app.start()
+  const at = new Date('2026-12-24T10:00:00.000Z')
+  await bus.publish(Shipped, { at, tags: ['x'], extra: 1 } as never)
+  await until(() => got.length === 1)
+  assert.deepEqual(got[0], { at, tags: ['x'] })
+  await assert.rejects(bus.publish(Counted, { n: '5' }), /"counted".*cannot be read.*n Invalid/)
+  await assert.rejects(bus.publish(Gone, 'x'), /"gone".*cannot be read/)
+  await assert.rejects(bus.publish(Stamped, { at }), /"stamped".*cannot be read.*at Invalid/)
+  await bus.publish(Timed, { at: 0 })
+  assert.equal(broker.dead.length, 0)
+  await app.stop()
+})
+
+test('a retry leaves nothing behind, and stopping does not run a waiting retry', async () => {
+  const signals = new Set<AbortSignal>()
+  const add = AbortSignal.prototype.addEventListener
+  AbortSignal.prototype.addEventListener = function (this: AbortSignal, ...args: unknown[]) {
+    signals.add(this)
+    return Reflect.apply(add, this, args)
+  } as typeof add
+  const Tried = event('tried', { id: z.number() })
+  const bus = createBus(memoryBroker())
+  const seen = new Map<number, number>()
+  let stuck = 0
+  const app = createApp({
+    bus,
+    onError: () => {},
+    modules: [
+      defineModule('a', {
+        consumers: [
+          on(Tried, { backoff: 1 }, ({ id }) => {
+            seen.set(id, (seen.get(id) ?? 0) + 1)
+            if (seen.get(id) === 1) throw new Error('once')
+          }),
+          on(Tried, { name: 'stuck', backoff: 60_000 }, ({ id }) => {
+            if (id !== 0) return
+            stuck++
+            throw new Error('always')
+          }),
+        ],
+      }),
+    ],
+  })
+  try {
+    await app.start()
+    for (let id = 1; id <= 20; id++) await bus.publish(Tried, { id })
+    await until(() => [...seen.values()].filter((n) => n === 2).length === 20)
+    const left = () => [...signals].reduce((n, s) => n + getEventListeners(s, 'abort').length, 0)
+    await until(() => left() === 0, 1000)
+    await bus.publish(Tried, { id: 0 })
+    await until(() => stuck === 1)
+    const start = performance.now()
+    await app.stop()
+    assert.ok(performance.now() - start < 1000, 'stopping must not wait for the retry')
+    assert.equal(stuck, 1)
+    assert.equal(left(), 0)
+  } finally {
+    AbortSignal.prototype.addEventListener = add
+  }
 })
