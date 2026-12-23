@@ -2,12 +2,14 @@
 
 You know Express. This page shows one small app in Express, then the same app in Wayu. Then it compares each step.
 
-The app has two routes: `GET /user/:id` and `POST /user`. Both need a Bearer token.
+The app has two routes: `GET /user/:id` and `POST /user`. Both need a Bearer token. The Express code uses Express 5.
 
 ## The Express app
 
+Save this as `express.ts`.
+
 ```ts
-import express, { NextFunction, Request, Response } from 'express'
+import express, { type NextFunction, type Request, type Response } from 'express'
 
 type User = { id: number; username: string }
 
@@ -47,9 +49,12 @@ app.post('/user', auth, (req: Request, res: Response) => {
   return res.status(201).json({ message: 'User inserted successfully' })
 })
 
-app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
-  console.error(err)
-  return res.status(500).json({ message: 'Internal server error' })
+app.use((err: Error & { status?: number }, _req: Request, res: Response, _next: NextFunction) => {
+  const status = err.status ?? 500
+  if (status >= 500) console.error(err)
+  return res.status(status).json({
+    message: status >= 500 ? 'Internal server error' : 'Bad request',
+  })
 })
 
 app.listen(8891, () => {
@@ -58,6 +63,8 @@ app.listen(8891, () => {
 ```
 
 ## The same app in Wayu
+
+Save this as `wayu.ts`.
 
 ```ts
 import { createApp, middleware, route, serve, t } from 'wayux'
@@ -93,6 +100,7 @@ const createUser = route.with(auth).post(
   },
   (c) => {
     users.push(c.body)
+    c.status = 201
     return { message: 'User inserted successfully' }
   },
 )
@@ -103,11 +111,13 @@ await serve(app, { port: 8891 })
 
 ## Run it
 
-Install the packages and run each file with `tsx`. Both apps use port 8891, so run one at a time.
+Both apps use port 8891, so run one at a time.
 
 ```sh
-npm i wayux tsx
-npx tsx wayu.ts
+npm init -y
+npm pkg set type=module
+npm i wayux express tsx
+npx tsx wayu.ts      # or: npx tsx express.ts
 ```
 
 In another terminal:
@@ -195,40 +205,57 @@ For an error you did not plan, Express uses the `(err, req, res, next)` handler 
 
 ### 5. Replies
 
-In Express you call `res.status().json()`. In Wayu you return a value. The `returns` schema checks it, and fields that are not in the schema are removed.
+In Express you call `res.status().json()`.
+
+```ts
+return res.status(200).json(user)
+```
+
+In Wayu you return a value. The `returns` schema checks it, and fields that are not in the schema are removed.
 
 ```ts
 returns: { id: t.int(), username: t.string() },
+// ...
+return user
 ```
 
-## What is different in the replies
+The default status is 200. To send another one, set it in the handler.
 
-Run the same calls on both apps. Three things differ.
+```ts
+c.status = 201
+```
+
+A shorter way, a `status` option on the route, is planned for 0.2.
+
+## The main differences
+
+Run the same calls on both apps. These replies differ.
 
 | Call | Express app | Wayu app |
 |---|---|---|
 | `GET /user/abc` | 400 | 422 |
-| `POST /user` with a good body | 201 | 200 |
 | `POST /user` with a bad body | 400 | 422 |
+| Unknown path | 404, an HTML page | 404, JSON |
+| Wrong method, such as `DELETE /user/1` | 404, an HTML page | 405, JSON |
 
-Wayu errors also have a different shape. This is the reply for a missing token:
+Wayu errors have their own shape. This is the reply for a missing token:
 
 ```json
 {"type":"about:blank","title":"Unauthorized","status":401,"code":"unauthorized"}
 ```
 
-Validation errors have an `issues` list. It says which field failed and why. Helpers for status codes, such as 201, are planned for 0.2.
+Validation errors have an `issues` list. It says which field failed and why.
 
 ## Not in Wayu yet
 
-- Cookies, redirects and file uploads: planned for 0.2
+- Helpers for cookies, redirects and file uploads: planned for 0.2
 - Outbox for events: planned for 0.3
 - WebSockets, JWT and rate limiting: planned for 0.4
 - Sessions: no date yet
 
-See the README for the current plan.
+See the [README](../README.md) for the current plan.
 
 ## Next steps
 
-- Read `README.md` and `docs/ARCHITECTURE.md`.
-- Look at `examples/shop` for a bigger app with two modules.
+- Read the [README](../README.md) and [docs/ARCHITECTURE.md](ARCHITECTURE.md).
+- Look at [examples/shop](../examples/shop) for a bigger app with two modules.

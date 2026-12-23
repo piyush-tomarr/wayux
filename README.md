@@ -167,6 +167,7 @@ The tasks are in [PLAN.md](PLAN.md), and the release rules in [docs/VERSIONS.md]
 | Read | For |
 |---|---|
 | [examples/shop](examples/shop) | Two modules, run together or as two services |
+| [From Express to Wayu](docs/from-express.md) | Move from Express to Wayu with one example |
 | [benchmarks](benchmarks) | How the numbers above were made, and how to run them |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How a request and an event move through the code |
 | [CHANGELOG.md](CHANGELOG.md) | What changed in each version |
@@ -174,7 +175,7 @@ The tasks are in [PLAN.md](PLAN.md), and the release rules in [docs/VERSIONS.md]
 | [SUPPORT.md](SUPPORT.md) | Where to ask a question |
 | [SECURITY.md](SECURITY.md) | How to report a security problem |
 | [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) | How we treat each other |
-| [From Express to Wayu](docs/from-express.md) | Move from Express to Wayu with one example |
+
 
 ## License
 
