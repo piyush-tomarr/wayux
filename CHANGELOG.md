@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed
+
+- Client results always include a `Headers` instance (empty after a network error) instead of `Headers | null`.
+
 ## 0.1.3
 
 Fixes from going through all of the code. Most apps need no change. Set a higher `grace` if you have requests or streams that run longer than 20 seconds, because closing the server now cuts them. If a `group` prefix has a param, TypeScript now checks it: send it as a string, and remove a `@ts-expect-error` you added for it.

@@ -31,7 +31,7 @@ export function createSender(base: string, fetcher: Fetcher, options: ClientOpti
       return await readResult(response, signal)
     } catch (error) {
       const detail = error instanceof Error ? error.message : String(error)
-      return { data: null, error: problem('network', 0, detail), status: 0, headers: null }
+      return { data: null, error: problem('network', 0, detail), status: 0, headers: new Headers() }
     } finally {
       clearTimeout(timer)
     }
