@@ -172,7 +172,7 @@ In Express you pass the middleware to each route.
 app.get('/user/:id', auth, handler)
 ```
 
-In Wayu you add it with `route.with(auth)`. It runs before the handler, only on the routes where you list it. The middleware lists the errors it can throw, and whatever it returns is available in the handler, typed (here as `c.user`).
+In Wayu you add it with `route.with(auth)`. It runs before the handler, only on the routes where you list it. The middleware lists the errors it can throw. If it returns an object, the handler gets its fields, with types. Here that is `c.user`.
 
 ```ts
 const auth = middleware({ errors: { unauthorized: 401 } }, (c) => {
@@ -211,7 +211,7 @@ In Express you call `res.status().json()`.
 return res.status(200).json(user)
 ```
 
-In Wayu you return a value. The `returns` schema checks it, and fields that are not in the schema are removed.
+In Wayu you return a value. The `returns` schema checks it, and fields that are not in the schema are removed. A value that does not fit gives a plain 500, and your server logs why.
 
 ```ts
 returns: { id: t.int(), username: t.string() },
@@ -234,7 +234,7 @@ Run the same calls on both apps. These replies differ.
 | Call | Express app | Wayu app |
 |---|---|---|
 | `GET /user/abc` | 400 | 422 |
-| `POST /user` with a bad body | 400 | 422 |
+| `POST /user` with a wrong or missing field | 400 | 422 |
 | Unknown path | 404, an HTML page | 404, JSON |
 | Wrong method, such as `DELETE /user/1` | 404, an HTML page | 405, JSON |
 
